@@ -1,3 +1,5 @@
-The official documentation for the NVIDIA Container Toolkit can be found at https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/index.html.
+The official documentation for the NVIDIA Container Toolkit can be found at https://docs.nvidia.com/container-toolkit/.
 
-For any questions or issues related to documentation, file an issue in our [documentation repository](https://github.com/NVIDIA/cloud-native-docs).
+To contribute to the documentation, refer to [fern/README.md](../fern/README.md).
+
+For any questions or issues related to documentation, file an issue in this repo.
