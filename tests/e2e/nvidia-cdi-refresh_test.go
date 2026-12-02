@@ -111,6 +111,19 @@ EOF
 	fi
 	`
 
+	// Device nodes are chowned to the group given by NVreg_DeviceFileGID after
+	// creation, so without CAP_CHOWN the service cannot create them at boot on
+	// distributions that default that parameter to a non-zero group.
+	nvidiaCdiRefreshCapabilitiesTemplate = `
+	bounding_set=$(systemctl show nvidia-cdi-refresh.service -p CapabilityBoundingSet --value)
+	for capability in cap_sys_module cap_sys_admin cap_mknod cap_chown; do
+		if ! echo "$bounding_set" | grep -qw "$capability"; then
+			echo "nvidia-cdi-refresh.service CapabilityBoundingSet is missing $capability: $bounding_set"
+			exit 1
+		fi
+	done
+	`
+
 	nvidiaCdiRefreshFileExistsTemplate = `
 	# is /var/run/cdi/nvidia.yaml exists? and exit with 0 if it does not exist
 	if [ ! -f /var/run/cdi/nvidia.yaml ]; then
@@ -237,6 +250,11 @@ var _ = Describe("nvidia-cdi-refresh", Ordered, ContinueOnFailure, Label("system
 			Expect(err).ToNot(HaveOccurred())
 		})
 
+		It("should allow the nvidia-cdi-refresh.service unit to create device nodes", func(ctx context.Context) {
+			_, _, err := systemdRunner.Run(nvidiaCdiRefreshCapabilitiesTemplate)
+			Expect(err).ToNot(HaveOccurred())
+		})
+
 		It("should generate the nvidia.yaml file", func(ctx context.Context) {
 			_, _, err := systemdRunner.Run(nvidiaCdiRefreshFileExistsTemplate)
 			Expect(err).ToNot(HaveOccurred())
@@ -293,6 +311,11 @@ var _ = Describe("nvidia-cdi-refresh", Ordered, ContinueOnFailure, Label("system
 
 		It("should install the container engine ordering drop-in", func(ctx context.Context) {
 			_, _, err := systemdRunner.Run(nvidiaCdiRefreshOrderingDropInInstalledTemplate)
+			Expect(err).ToNot(HaveOccurred())
+		})
+
+		It("should allow the nvidia-cdi-refresh.service unit to create device nodes", func(ctx context.Context) {
+			_, _, err := systemdRunner.Run(nvidiaCdiRefreshCapabilitiesTemplate)
 			Expect(err).ToNot(HaveOccurred())
 		})
 
