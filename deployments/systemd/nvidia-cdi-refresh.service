@@ -37,7 +37,9 @@ ExecStart=/bin/sh -c '/usr/bin/nvidia-smi -L || /usr/sbin/nvidia-smi -L || /usr/
 # on-disk modules) still create the nodes for the modules that are loaded.
 ExecStart=-/bin/sh -c '[ -e /dev/dxg ] || /usr/bin/grep -q "^nvgpu " /proc/modules || /usr/bin/nvidia-ctk system create-device-nodes --control-devices --load-kernel-modules || /usr/bin/nvidia-ctk system create-device-nodes --control-devices'
 ExecStart=/usr/bin/nvidia-ctk cdi generate
-CapabilityBoundingSet=CAP_SYS_MODULE CAP_SYS_ADMIN CAP_MKNOD
+# CAP_CHOWN is required when the NVreg_DeviceFileGID module parameter is configured
+# with a non-zero group id. 
+CapabilityBoundingSet=CAP_SYS_MODULE CAP_SYS_ADMIN CAP_MKNOD CAP_CHOWN
 # We set the service to restart on failure to ensure that a CDI spec is
 # eventually generated.
 Restart=on-failure
