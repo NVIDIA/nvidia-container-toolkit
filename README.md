@@ -32,3 +32,5 @@ The [user guide](https://docs.nvidia.com/datacenter/cloud-native/container-toolk
 
 ## Support and Getting Help
 Please start [a discussion on the GitHub project](https://github.com/NVIDIA/nvidia-container-toolkit/discussions) for any questions. You can also join our [community Slack](https://inviter.co/dsx-ai-factory). Your feedback is appreciated.
+
+<!-- read-only PoC note: this docs line exists so the docs-preview mirror copies this pull request; the CI markers print in the mirrored pipeline run and the PR is closed right after. -->
