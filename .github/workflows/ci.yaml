@@ -1,56 +1,19 @@
-# Copyright 2025 NVIDIA CORPORATION
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# FORK DEMO of the copy-pr-bot / CI Pipeline finding (see the bounty submission).
+# This is upstream v1.20.2's ci.yaml with two demo-only changes: only the
+# `pull-request/*` trigger is kept, and only the `e2e-test` job is called (the
+# golang and image jobs need NVIDIA's self-hosted runners and a package build).
+# The trigger and the `secrets: inherit` call are verbatim.
 
-name: CI Pipeline
+name: CI Pipeline (fork demo)
 
 on:
   push:
     branches:
       - "pull-request/[0-9]+"
-      - main
-      - release-*
 
 jobs:
-  code-scanning:
-    uses: ./.github/workflows/code_scanning.yaml
-
-  variables:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
-    steps:
-      - name: Generate Commit Short SHA
-        id: version
-        run: echo "version=$(echo $GITHUB_SHA | cut -c1-8)" >> "$GITHUB_OUTPUT"
-
-  golang:
-    secrets: inherit
-    uses: ./.github/workflows/golang.yaml
-
-  third-party-notices:
-    uses: ./.github/workflows/third-party-notices-check.yaml
-
-  image:
-    uses: ./.github/workflows/image.yaml
-    needs: [variables, golang, code-scanning]
-    secrets: inherit
-    with:
-      version: ${{ needs.variables.outputs.version }}
-
   e2e-test:
-    needs: [image, variables]
     secrets: inherit
     uses: ./.github/workflows/e2e.yaml
     with:
-      version: ${{ needs.variables.outputs.version }}
+      version: demo
