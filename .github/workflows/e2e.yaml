@@ -21,9 +21,7 @@ on:
         required: true
         type: string
     secrets:
-      AWS_ACCESS_KEY_ID:
-        required: true
-      AWS_SECRET_ACCESS_KEY:
+      AWS_ROLE_ARN:
         required: true
       AWS_SSH_KEY:
         required: true
@@ -31,6 +29,10 @@ on:
         required: true
       SLACK_CHANNEL_ID:
         required: true
+
+permissions:
+  contents: read
+  id-token: write
 
 jobs:
   e2e-tests:
@@ -64,11 +66,19 @@ jobs:
         with:
           go-version: ${{ env.GOLANG_VERSION }}
 
+      - name: Set up AWS access
+        uses: aws-actions/configure-aws-credentials@254c19bd240aabef8777f48595e9d2d7b972184b  # v6
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-west-1
+          role-duration-seconds: 7200
+
       - name: Set up Holodeck (${{ matrix.driver_branch }})
         uses: NVIDIA/holodeck@9672fed3b9be2ca5c4a5e8bc5c1e71620f9eb659 # v0.3.6
         with:
-          aws_access_key_id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws_secret_access_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws_access_key_id: ${{ env.AWS_ACCESS_KEY_ID }}
+          aws_secret_access_key: ${{ env.AWS_SECRET_ACCESS_KEY }}
+          aws_session_token: ${{ env.AWS_SESSION_TOKEN }}
           aws_ssh_key: ${{ secrets.AWS_SSH_KEY }}
           holodeck_config: tests/e2e/infra/driver-branch-${{ matrix.driver_branch }}.yaml
 
