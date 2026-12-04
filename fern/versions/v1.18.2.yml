@@ -1,0 +1,40 @@
+# Copyright 2026 NVIDIA CORPORATION
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+navigation:
+- section: NVIDIA Container Toolkit
+  contents:
+  - page: Overview
+    path: ./v1.18.2/pages/index.mdx
+    slug: /
+  - page: Installing the Toolkit
+    path: ./v1.18.2/pages/install-guide.mdx
+  - page: Running a Sample Workload
+    path: ./v1.18.2/pages/sample-workload.mdx
+  - page: Platform support
+    path: ./v1.18.2/pages/supported-platforms.mdx
+  - page: Troubleshooting
+    path: ./v1.18.2/pages/troubleshooting.mdx
+  - page: Release Notes
+    path: ./v1.18.2/pages/release-notes.mdx
+  - section: Advanced Configuration
+    contents:
+    - page: Architecture Overview
+      path: ./v1.18.2/pages/arch-overview.mdx
+    - page: Container Device Interface
+      path: ./v1.18.2/pages/cdi-support.mdx
+    - page: Specialized Configurations with Docker
+      path: ./v1.18.2/pages/docker-specialized.mdx
+    skip-slug: true
+  skip-slug: true
