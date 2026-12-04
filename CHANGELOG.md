@@ -1,5 +1,23 @@
 # NVIDIA Container Toolkit Changelog
 
+## v1.20.3
+
+- Fix CDI refresh device creation with non-zero device group
+- Do not hardcode iGPU device minor on systems with both iGPU and dGPU
+- build(deps): Bump github.com/opencontainers/cgroups from 0.1.1 to 0.1.2
+- build(deps): Bump github.com/opencontainers/runc from 1.5.2 to 1.5.3
+- build(deps): Bump github.com/moby/sys/devices from 0.1.0 to 0.1.1
+- build(deps): Bump github.com/moby/sys/mountinfo from 0.7.2 to 0.7.3
+- Ignore volume mounts if void device requested through envvar
+- Revert "Add 'void' volume-mount device in CDI spec"
+- build(deps): Bump tags.cncf.io/container-device-interface
+- build(deps): Bump github.com/opencontainers/cgroups from 0.1.0 to 0.1.1
+- build(deps): Bump golang from 1.27.3 to 1.27.4 in /deployments/devel
+
+### Changes in the Toolkit Container
+
+- build(deps): Bump nvidia/distroless/go to `v4.2.4` in /deployments/container
+
 ## v1.20.2
 
 - Add 'void' volume-mount device in CDI spec
