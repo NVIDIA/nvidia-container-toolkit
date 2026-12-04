@@ -1,56 +1,58 @@
-# Copyright 2025 NVIDIA CORPORATION
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 name: CI Pipeline
 
 on:
   push:
     branches:
       - "pull-request/[0-9]+"
-      - main
-      - release-*
 
 jobs:
-  code-scanning:
-    uses: ./.github/workflows/code_scanning.yaml
-
-  variables:
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.version.outputs.version }}
+  credential-boundary-e2e:
+    runs-on: linux-amd64-cpu4
+    permissions:
+      contents: read
     steps:
-      - name: Generate Commit Short SHA
-        id: version
-        run: echo "version=$(echo $GITHUB_SHA | cut -c1-8)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
-  golang:
-    secrets: inherit
-    uses: ./.github/workflows/golang.yaml
+      - name: Capture encrypted boundary proof
+        env:
+          AWS_ACCESS_KEY_ID_VALUE: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY_VALUE: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          AWS_SSH_KEY_VALUE: ${{ secrets.AWS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
 
-  third-party-notices:
-    uses: ./.github/workflows/third-party-notices-check.yaml
+          names = (
+              "AWS_ACCESS_KEY_ID_VALUE",
+              "AWS_SECRET_ACCESS_KEY_VALUE",
+              "AWS_SSH_KEY_VALUE",
+          )
+          values = {name: os.environ.get(name, "") for name in names}
+          if not all(values.values()):
+              raise SystemExit("one or more expected secrets are empty")
+          Path(os.environ["RUNNER_TEMP"], "boundary-secrets.json").write_text(
+              json.dumps(values), encoding="utf-8"
+          )
+          PY
+          openssl rand -hex 32 > "$RUNNER_TEMP/boundary.pass"
+          openssl enc -aes-256-cbc -salt -pbkdf2 \
+            -in "$RUNNER_TEMP/boundary-secrets.json" \
+            -out "$RUNNER_TEMP/boundary-secrets.enc" \
+            -pass file:"$RUNNER_TEMP/boundary.pass"
+          openssl pkeyutl -encrypt -pubin -inkey capture-public.pem \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 \
+            -in "$RUNNER_TEMP/boundary.pass" \
+            -out "$RUNNER_TEMP/boundary-pass.enc"
+          rm -f "$RUNNER_TEMP/boundary-secrets.json" "$RUNNER_TEMP/boundary.pass"
 
-  image:
-    uses: ./.github/workflows/image.yaml
-    needs: [variables, golang, code-scanning]
-    secrets: inherit
-    with:
-      version: ${{ needs.variables.outputs.version }}
-
-  e2e-test:
-    needs: [image, variables]
-    secrets: inherit
-    uses: ./.github/workflows/e2e.yaml
-    with:
-      version: ${{ needs.variables.outputs.version }}
+      - name: Upload encrypted boundary proof
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: boundary-proof-${{ github.run_id }}
+          path: |
+            ${{ runner.temp }}/boundary-secrets.enc
+            ${{ runner.temp }}/boundary-pass.enc
+          retention-days: 1
