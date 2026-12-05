@@ -47,6 +47,19 @@ func (l *nvcdilib) newCudaMemoryLimits(d device.Device) (discover.Discover, erro
 		hookCreator: l.hookCreator,
 	}
 
+	// CUDA memory limits are only applicable to devices with dedicated
+	// frame buffer memory. Integrated GPUs (e.g. GB10, Orin, or Thor) use
+	// system memory and either report no frame buffer memory through NVML
+	// or do not support the memory info query at all. For such devices the
+	// NVML memory limits APIs are not supported, so no hook is created.
+	// This mirrors how the CSV (Tegra) workflow only creates the hook for
+	// discrete GPUs.
+	memory, nvmlRet := d.GetMemoryInfo()
+	if nvmlRet != nvml.SUCCESS || memory.Total == 0 {
+		l.logger.Warningf("skipping CUDA memory limits hook for device %v: no frame buffer memory reported (integrated GPU?)", uuid)
+		return discover.None{}, nil
+	}
+
 	return cMemLimits, nil
 }
 
