@@ -180,14 +180,9 @@ func (i CUDA) devicesFromEnvvars(envVars ...string) []string {
 
 // GetDriverCapabilities returns the requested driver capabilities.
 func (i CUDA) GetDriverCapabilities() DriverCapabilities {
-	env := i.env[EnvVarNvidiaDriverCapabilities]
-
-	capabilities := make(DriverCapabilities)
-	for c := range strings.SplitSeq(env, ",") {
-		capabilities[DriverCapability(c)] = true
-	}
-
-	return capabilities
+	// NewDriverCapabilities is also what the legacy hook uses, so that a value
+	// such as "compute, graphics" selects the same capabilities in both modes.
+	return NewDriverCapabilities(i.env[EnvVarNvidiaDriverCapabilities])
 }
 
 func (i CUDA) legacyVersion() (string, error) {
