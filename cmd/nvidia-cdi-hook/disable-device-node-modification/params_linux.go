@@ -52,11 +52,36 @@ func createParamsFileInContainer(containerRoot *os.Root, contents []byte) error 
 	if err != nil {
 		return fmt.Errorf("error creating modified params file: %w", err)
 	}
-	defer modifiedParamsFile.Close()
 
 	if _, err := modifiedParamsFile.Write(contents); err != nil {
+		modifiedParamsFile.Close()
 		return fmt.Errorf("failed to write temporary params file: %w", err)
 	}
+
+	// Remount the tmpfs we created for the modified params file as read-only.
+	// This requires that we first close the writable handle to the modified
+	// params file, as a read-only remount fails with EBUSY while any file on
+	// the mount is still open for writing.
+	if err := modifiedParamsFile.Close(); err != nil {
+		return fmt.Errorf("failed to close modified params file: %w", err)
+	}
+
+	tmpfsMountDir, err := containerRoot.Open(hookScratchDirPath[1:])
+	if err != nil {
+		return fmt.Errorf("error opening scratch tmpfs mount: %w", err)
+	}
+	defer tmpfsMountDir.Close()
+	if err := unix.Mount("", utils.GetProcFdPath(tmpfsMountDir), "", unix.MS_REMOUNT|unix.MS_RDONLY, ""); err != nil {
+		return fmt.Errorf("failed to remount tmpfs %q as read-only: %w", tmpfsMountDir.Name(), err)
+	}
+
+	// Re-open the now read-only source file to bind mount it over the driver
+	// params file.
+	modifiedParamsFile, err = containerRoot.OpenFile(modifiedParamsFilePath[1:], os.O_RDONLY, 0)
+	if err != nil {
+		return fmt.Errorf("error opening modified params file: %w", err)
+	}
+	defer modifiedParamsFile.Close()
 
 	nvidiaDriverParamsFile, err := containerRoot.OpenFile(nvidiaDriverParamsPath[1:], os.O_RDONLY, 0)
 	if err != nil {
