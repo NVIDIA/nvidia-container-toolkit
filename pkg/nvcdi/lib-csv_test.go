@@ -446,6 +446,9 @@ func mockIGXServerWithMinors(thorMinor, rtxMinor int) nvml.Interface {
 				Bus: 3,
 			}, nvml.SUCCESS
 		},
+		GetMemoryInfoFunc: func() (nvml.Memory, nvml.Return) {
+			return nvml.Memory{Total: 96 * 1024 * 1024 * 1024}, nvml.SUCCESS
+		},
 		GetMinorNumberFunc: func() (int, nvml.Return) {
 			return rtxMinor, nvml.SUCCESS
 		},
