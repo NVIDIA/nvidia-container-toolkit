@@ -12,11 +12,12 @@
 - Revert "Add 'void' volume-mount device in CDI spec"
 - build(deps): Bump tags.cncf.io/container-device-interface
 - build(deps): Bump github.com/opencontainers/cgroups from 0.1.0 to 0.1.1
-- build(deps): Bump golang from 1.27.3 to 1.27.4 in /deployments/devel
+- build(deps): Bump golang from 1.27.3 to 1.27.5 in /deployments/devel
+- Limit the GDS udev mount to the device database
 
 ### Changes in the Toolkit Container
 
-- build(deps): Bump nvidia/distroless/go to `v4.2.4` in /deployments/container
+- build(deps): Bump nvidia/distroless/go to `v4.2.6` in /deployments/container
 
 ## v1.20.2
 
