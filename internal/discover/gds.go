@@ -41,7 +41,7 @@ func NewGDSDiscoverer(logger logger.Interface, driver *root.Driver) (Discover, e
 		logger,
 		lookup.NewDirectoryLocator(lookup.WithLogger(logger), lookup.WithRoot(driver.Root)),
 		driver.Root,
-		[]string{"/run/udev"},
+		[]string{"/run/udev/data"},
 	)
 
 	cufile := NewMounts(
