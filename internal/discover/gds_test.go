@@ -58,8 +58,16 @@ func TestNewGDSDiscoverer(t *testing.T) {
 				{Path: "/dev/nvidia-fs0", HostPath: "/dev/nvidia-fs0"},
 			},
 			expectedMounts: []discover.Mount{
-				{Path: "/run/udev", HostPath: "/run/udev", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
+				{Path: "/run/udev/data", HostPath: "/run/udev/data", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
 				{Path: "/etc/cufile.json", HostPath: "/etc/cufile.json", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
+			},
+		},
+		{
+			description:  "udev directory without data is not mounted",
+			driverRootfs: "rootfs-no-udev-data",
+			devRootfs:    "rootfs-1",
+			expectedDevices: []discover.Device{
+				{Path: "/dev/nvidia-fs0", HostPath: "/dev/nvidia-fs0"},
 			},
 		},
 		{
@@ -70,7 +78,7 @@ func TestNewGDSDiscoverer(t *testing.T) {
 				{Path: "/dev/nvidia-fs0", HostPath: "/dev/nvidia-fs0"},
 			},
 			expectedMounts: []discover.Mount{
-				{Path: "/run/udev", HostPath: "/run/udev", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
+				{Path: "/run/udev/data", HostPath: "/run/udev/data", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
 				{Path: "/etc/cufile.json", HostPath: "/etc/cufile.json", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
 			},
 		},

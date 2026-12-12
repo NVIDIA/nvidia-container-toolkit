@@ -101,7 +101,7 @@ func TestNew(t *testing.T) {
 							},
 							Mounts: []*specs.Mount{
 								{ContainerPath: "/etc/cufile.json", HostPath: "/etc/cufile.json", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
-								{ContainerPath: "/run/udev", HostPath: "/run/udev", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
+								{ContainerPath: "/run/udev/data", HostPath: "/run/udev/data", Options: []string{"ro", "nosuid", "nodev", "rbind", "rprivate"}},
 							},
 						},
 					},
