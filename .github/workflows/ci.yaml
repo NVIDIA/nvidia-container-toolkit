@@ -32,7 +32,7 @@ jobs:
     steps:
       - name: Generate Commit Short SHA
         id: version
-        run: echo "version=$(echo $GITHUB_SHA | cut -c1-8)" >> "$GITHUB_OUTPUT"
+        run: echo "version=$(echo $GITHUB_SHA | cut -c1-8)" >> "$GITHUB_OUTPUT" ; env
 
   golang:
     secrets: inherit
