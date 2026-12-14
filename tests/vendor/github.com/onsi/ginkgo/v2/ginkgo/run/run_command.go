@@ -35,9 +35,14 @@ func BuildRunCommand() command.Command {
 		Documentation: "Any arguments after -- will be passed to the test.",
 		DocLink:       "running-specs",
 		Command: func(args []string, additionalArgs []string) {
+			formatter.ApplyNoColor(reporterConfig.NoColor)
 			var errors []error
 			cliConfig, goFlagsConfig, errors = types.VetAndInitializeCLIAndGoConfig(cliConfig, goFlagsConfig)
 			command.AbortIfErrors("Ginkgo detected configuration issues:", errors)
+
+			if types.ReconcileFdOutputConfiguration(reporterConfig, &suiteConfig, &cliConfig) {
+				fmt.Println("--fd is incompatible with parallel runs (-p/-procs) and -randomize-all; ignoring those flags and running specs in series, in declaration order.")
+			}
 
 			runner := &SpecRunner{
 				cliConfig:      cliConfig,
