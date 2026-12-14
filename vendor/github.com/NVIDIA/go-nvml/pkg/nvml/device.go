@@ -558,25 +558,43 @@ func (device nvmlDevice) GetMaxCustomerBoostClock(clockType ClockType) (uint32, 
 }
 
 // nvml.DeviceGetSupportedMemoryClocks()
-func (l *library) DeviceGetSupportedMemoryClocks(device Device) (int, uint32, Return) {
+func (l *library) DeviceGetSupportedMemoryClocks(device Device) ([]uint32, Return) {
 	return device.GetSupportedMemoryClocks()
 }
 
-func (device nvmlDevice) GetSupportedMemoryClocks() (int, uint32, Return) {
-	var count, clocksMHz uint32
-	ret := nvmlDeviceGetSupportedMemoryClocks(device, &count, &clocksMHz)
-	return int(count), clocksMHz, ret
+func (device nvmlDevice) GetSupportedMemoryClocks() ([]uint32, Return) {
+	var count uint32 = 1 // Will be reduced upon returning
+	for {
+		clocksMHz := make([]uint32, count)
+		ret := nvmlDeviceGetSupportedMemoryClocks(device, &count, &clocksMHz[0])
+		if ret == SUCCESS {
+			return clocksMHz[:count], ret
+		}
+		if ret != ERROR_INSUFFICIENT_SIZE {
+			return nil, ret
+		}
+		count *= 2
+	}
 }
 
 // nvml.DeviceGetSupportedGraphicsClocks()
-func (l *library) DeviceGetSupportedGraphicsClocks(device Device, memoryClockMHz int) (int, uint32, Return) {
+func (l *library) DeviceGetSupportedGraphicsClocks(device Device, memoryClockMHz int) ([]uint32, Return) {
 	return device.GetSupportedGraphicsClocks(memoryClockMHz)
 }
 
-func (device nvmlDevice) GetSupportedGraphicsClocks(memoryClockMHz int) (int, uint32, Return) {
-	var count, clocksMHz uint32
-	ret := nvmlDeviceGetSupportedGraphicsClocks(device, uint32(memoryClockMHz), &count, &clocksMHz)
-	return int(count), clocksMHz, ret
+func (device nvmlDevice) GetSupportedGraphicsClocks(memoryClockMHz int) ([]uint32, Return) {
+	var count uint32 = 1 // Will be reduced upon returning
+	for {
+		clocksMHz := make([]uint32, count)
+		ret := nvmlDeviceGetSupportedGraphicsClocks(device, uint32(memoryClockMHz), &count, &clocksMHz[0])
+		if ret == SUCCESS {
+			return clocksMHz[:count], ret
+		}
+		if ret != ERROR_INSUFFICIENT_SIZE {
+			return nil, ret
+		}
+		count *= 2
+	}
 }
 
 // nvml.DeviceGetAutoBoostedClocksEnabled()
@@ -1954,8 +1972,17 @@ func (device nvmlDevice) GetFieldValues(values []FieldValue) Return {
 	if valuesCount == 0 {
 		return ERROR_INVALID_ARGUMENT
 	}
-	return nvmlDeviceGetFieldValues(device, int32(valuesCount), &values[0])
+	// Drivers including 595.91.07 and 580.178.04 may access one extra entry during NVLink queries.
+	buffer := make([]FieldValue, valuesCount+1)
+	copy(buffer, values)
+	buffer[valuesCount].NvmlReturn = uint32(ERROR_INVALID_ARGUMENT)
+	ret := nvmlDeviceGetFieldValuesFn(device, int32(valuesCount), &buffer[0])
+	copy(values, buffer[:valuesCount])
+	return ret
 }
+
+// `nvmlDeviceGetFieldValuesFn` allows us to override this for testing.
+var nvmlDeviceGetFieldValuesFn = nvmlDeviceGetFieldValues
 
 // nvml.DeviceGetVirtualizationMode()
 func (l *library) DeviceGetVirtualizationMode(device Device) (GpuVirtualizationMode, Return) {
@@ -3257,6 +3284,17 @@ func (device nvmlDevice) GetBBXTimeData_v1() (BBXTimeData_v1, Return) {
 	return timeData, ret
 }
 
+// nvml.DeviceGetGpuUptime_v1()
+func (l *library) DeviceGetGpuUptime_v1(device Device) (GpuUptime_v1, Return) {
+	return device.GetGpuUptime_v1()
+}
+
+func (device nvmlDevice) GetGpuUptime_v1() (GpuUptime_v1, Return) {
+	var uptime GpuUptime_v1
+	ret := nvmlDeviceGetGpuUptime_v1(device, &uptime)
+	return uptime, ret
+}
+
 // nvml.DeviceGetNumaNodeId()
 func (l *library) DeviceGetNumaNodeId(device Device) (int, Return) {
 	return device.GetNumaNodeId()
@@ -3362,6 +3400,16 @@ func (device nvmlDevice) GetProcessesUtilizationInfo() (ProcessesUtilizationInfo
 	var processesUtilInfo ProcessesUtilizationInfo
 	processesUtilInfo.Version = STRUCT_VERSION(processesUtilInfo, 1)
 	ret := nvmlDeviceGetProcessesUtilizationInfo(device, &processesUtilInfo)
+	if ret != ERROR_INSUFFICIENT_SIZE || processesUtilInfo.ProcessSamplesCount == 0 {
+		return processesUtilInfo, ret
+	}
+
+	var pinner runtime.Pinner
+	procUtilArray := make([]ProcessUtilizationInfo_v1, processesUtilInfo.ProcessSamplesCount)
+	processesUtilInfo.ProcUtilArray = &procUtilArray[0]
+	pinner.Pin(&procUtilArray[0])
+	defer pinner.Unpin()
+	ret = nvmlDeviceGetProcessesUtilizationInfo(device, &processesUtilInfo)
 	return processesUtilInfo, ret
 }
 
@@ -3398,10 +3446,7 @@ func (device nvmlDevice) GetVgpuTypeSupportedPlacements(vgpuTypeId VgpuTypeId) (
 }
 
 func (vgpuTypeId nvmlVgpuTypeId) GetSupportedPlacements(device Device) (VgpuPlacementList, Return) {
-	var placementList VgpuPlacementList
-	placementList.Version = STRUCT_VERSION(placementList, 1)
-	ret := nvmlDeviceGetVgpuTypeSupportedPlacements(nvmlDeviceHandle(device), vgpuTypeId, &placementList)
-	return placementList, ret
+	return vgpuTypeId.getPlacements(device, nvmlDeviceGetVgpuTypeSupportedPlacements)
 }
 
 // nvml.DeviceGetVgpuTypeCreatablePlacements()
@@ -3414,10 +3459,47 @@ func (device nvmlDevice) GetVgpuTypeCreatablePlacements(vgpuTypeId VgpuTypeId) (
 }
 
 func (vgpuTypeId nvmlVgpuTypeId) GetCreatablePlacements(device Device) (VgpuPlacementList, Return) {
-	var placementList VgpuPlacementList
-	placementList.Version = STRUCT_VERSION(placementList, 1)
-	ret := nvmlDeviceGetVgpuTypeCreatablePlacements(nvmlDeviceHandle(device), vgpuTypeId, &placementList)
-	return placementList, ret
+	return vgpuTypeId.getPlacements(device, nvmlDeviceGetVgpuTypeCreatablePlacements)
+}
+
+// getPlacements calls the given placement query with a caller-allocated buffer for the placement IDs, as NVML requires.
+// On success, PlacementIds in the returned list points to Go-allocated memory holding Count entries.
+// NOTE: This method does not support taking in "mode" as an input parameter. This is a tradeoff we are making to not
+// introduce a breaking change in the public API. "mode" defaults to NVML_VGPU_PGPU_HETEROGENEOUS_MODE when unspecified.
+func (vgpuTypeId nvmlVgpuTypeId) getPlacements(device Device, nvmlFunc func(nvmlDevice, nvmlVgpuTypeId, *VgpuPlacementList) Return) (VgpuPlacementList, Return) {
+	// NVML sizes the buffer by the maximum number of instances of the vGPU type. If that is unavailable, start with
+	// a single entry, since NVML only documents undersized buffers and not a NULL one.
+	count := uint32(1)
+	if maxInstances, ret := vgpuTypeId.GetMaxInstances(device); ret == SUCCESS && maxInstances > 0 {
+		count = uint32(maxInstances)
+	}
+
+	// On ERROR_INSUFFICIENT_SIZE, NVML reports the required size in Count, so retry with a buffer of that size.
+	// The number of attempts is bounded in case the required size keeps changing between calls.
+	for attempt := 0; attempt < 3; attempt++ {
+		var placementList VgpuPlacementList
+		// VgpuPlacementList mirrors nvmlVgpuPlacementList_v2_t, which is what
+		// nvmlVgpuPlacementList_t resolves to, so the stamp has to be 2.
+		placementList.Version = STRUCT_VERSION(placementList, 2)
+		placementList.Count = count
+		placementIds := make([]uint32, count)
+		placementList.PlacementIds = &placementIds[0]
+
+		var pinner runtime.Pinner
+		pinner.Pin(&placementIds[0])
+		ret := nvmlFunc(nvmlDeviceHandle(device), vgpuTypeId, &placementList)
+		pinner.Unpin()
+
+		if ret == ERROR_INSUFFICIENT_SIZE && placementList.Count > count {
+			count = placementList.Count
+			continue
+		}
+		if ret != SUCCESS {
+			return VgpuPlacementList{}, ret
+		}
+		return placementList, ret
+	}
+	return VgpuPlacementList{}, ERROR_INSUFFICIENT_SIZE
 }
 
 // nvml.DeviceSetVgpuCapabilities()
@@ -3694,6 +3776,17 @@ func (handler NvLinkInfoHandler) V2() (NvLinkInfo_v2, Return) {
 	return info, ret
 }
 
+// nvml.DeviceGetNvLinkInfo_v3()
+func (l *library) DeviceGetNvLinkInfo_v3(device Device) (NvLinkInfo_v3, Return) {
+	return device.GetNvLinkInfo_v3()
+}
+
+func (device nvmlDevice) GetNvLinkInfo_v3() (NvLinkInfo_v3, Return) {
+	var info NvLinkInfo_v3
+	ret := nvmlDeviceGetNvLinkInfo_v3(device, &info)
+	return info, ret
+}
+
 // nvml.DeviceGetNvLinkTelemetrySamples_v1()
 func (l *library) DeviceGetNvLinkTelemetrySamples_v1(device Device, samples NvlinkTelemetrySamples_v1) (NvlinkTelemetrySamples_v1, Return) {
 	return device.GetNvLinkTelemetrySamples_v1(samples)
@@ -3714,6 +3807,55 @@ func (device nvmlDevice) GetNvLinkTelemetrySamples_v1(samples NvlinkTelemetrySam
 	}
 	ret := nvmlDeviceGetNvLinkTelemetrySamples_v1(device, &samples)
 	return samples, ret
+}
+
+// nvml.DeviceGetNvlinkRemapTableInfo_v1()
+func (l *library) DeviceGetNvlinkRemapTableInfo_v1(device Device) (NvlinkGetRemapTableInfo_v1, Return) {
+	return device.GetNvlinkRemapTableInfo_v1()
+}
+
+func (device nvmlDevice) GetNvlinkRemapTableInfo_v1() (NvlinkGetRemapTableInfo_v1, Return) {
+	var info NvlinkGetRemapTableInfo_v1
+	ret := nvmlDeviceGetNvlinkRemapTableInfo_v1(device, &info)
+	return info, ret
+}
+
+// nvml.DeviceSetNvlinkNvleReady_v1()
+func (l *library) DeviceSetNvlinkNvleReady_v1(device Device, nvleReady *NvlinkSetNvleReady_v1) Return {
+	return device.SetNvlinkNvleReady_v1(nvleReady)
+}
+
+func (device nvmlDevice) SetNvlinkNvleReady_v1(nvleReady *NvlinkSetNvleReady_v1) Return {
+	return nvmlDeviceSetNvlinkNvleReady_v1(device, nvleReady)
+}
+
+// nvml.DeviceLockNvlinkRemapTable_v1()
+func (l *library) DeviceLockNvlinkRemapTable_v1(device Device, info *NvlinkLockRemapTable_v1) Return {
+	return device.LockNvlinkRemapTable_v1(info)
+}
+
+func (device nvmlDevice) LockNvlinkRemapTable_v1(info *NvlinkLockRemapTable_v1) Return {
+	return nvmlDeviceLockNvlinkRemapTable_v1(device, info)
+}
+
+// nvml.DeviceSetupNvlinkNvleEncryptionKey_v1()
+func (l *library) DeviceSetupNvlinkNvleEncryptionKey_v1(device Device, encryptionKey *NvlinkSetupNvleEncryptionKey_v1) Return {
+	return device.SetupNvlinkNvleEncryptionKey_v1(encryptionKey)
+}
+
+func (device nvmlDevice) SetupNvlinkNvleEncryptionKey_v1(encryptionKey *NvlinkSetupNvleEncryptionKey_v1) Return {
+	return nvmlDeviceSetupNvlinkNvleEncryptionKey_v1(device, encryptionKey)
+}
+
+// nvml.DeviceGetNvlinkNvlePrivateInfo_v1()
+func (l *library) DeviceGetNvlinkNvlePrivateInfo_v1(device Device) (NvlinkNvlePrivateInfo_v1, Return) {
+	return device.GetNvlinkNvlePrivateInfo_v1()
+}
+
+func (device nvmlDevice) GetNvlinkNvlePrivateInfo_v1() (NvlinkNvlePrivateInfo_v1, Return) {
+	var info NvlinkNvlePrivateInfo_v1
+	ret := nvmlDeviceGetNvlinkNvlePrivateInfo_v1(device, &info)
+	return info, ret
 }
 
 // nvml.DeviceWorkloadPowerProfileGetProfilesInfo()

@@ -348,7 +348,10 @@ func (p *nvpci) getNvidiaDeviceByPciBusID(address string, cache map[string]*Nvid
 
 	iommuFD, err := getIOMMUFD(devicePath)
 	if err != nil {
-		// log a warning, do not return an error as this host may not have iommufd configured/supported
+		// A device without a vfio-dev directory (not bound to a VFIO driver, or
+		// a host without iommufd support) does not get here, see getIOMMUFD.
+		// Anything else is unexpected, but the IOMMU FD is optional, so log a
+		// warning instead of returning an error.
 		p.logger.Warningf("unable to detect IOMMU FD for %s: %v", address, err)
 	}
 
@@ -382,7 +385,11 @@ func (p *nvpci) getNvidiaDeviceByPciBusID(address string, cache map[string]*Nvid
 		}
 	}
 
-	pciDB := pciids.NewDB()
+	var opts []pciids.Option
+	if p.pcidbPath != "" {
+		opts = append(opts, pciids.WithFilePath(p.pcidbPath))
+	}
+	pciDB := pciids.NewDB(opts...)
 
 	deviceName, err := pciDB.GetDeviceName(uint16(vendorID), uint16(deviceID))
 	if err != nil {
@@ -566,6 +573,12 @@ func getDriver(devicePath string) (string, error) {
 
 func getIOMMUFD(devicePath string) (string, error) {
 	content, err := os.ReadDir(path.Join(devicePath, "vfio-dev"))
+	// The vfio-dev directory only exists for devices that are bound to a VFIO
+	// driver on a kernel with VFIO device cdev support. For every other device,
+	// such as a GPU bound to the nvidia driver, there is no IOMMU FD to report.
+	if errors.Is(err, os.ErrNotExist) {
+		return "", nil
+	}
 	if err != nil {
 		return "", err
 	}
