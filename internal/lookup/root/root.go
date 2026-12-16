@@ -57,6 +57,9 @@ func New(opts ...Option) *Driver {
 	if o.logger == nil {
 		o.logger = logger.New()
 	}
+	if o.Root != "" {
+		o.Root = filepath.Clean(o.Root)
+	}
 	if o.DevRoot == "" {
 		o.DevRoot = o.Root
 	}
