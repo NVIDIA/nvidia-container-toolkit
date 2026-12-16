@@ -13,16 +13,21 @@ import (
 	"golang.org/x/tools/go/ast/inspector"
 )
 
-const (
-	// ginkgoImportPath is the well-known ginkgo import path
-	ginkgoImportPath = "github.com/onsi/ginkgo/v2"
-)
+const ginkgoImportPath = "github.com/onsi/ginkgo/v2"
+
+var errMissingGinkgoImport = fmt.Errorf("file does not import %q", ginkgoImportPath)
 
 // FromASTFile returns an outline for a Ginkgo test source file
 func FromASTFile(fset *token.FileSet, src *ast.File) (*outline, error) {
-	ginkgoPackageName := packageNameForImport(src, ginkgoImportPath)
-	if ginkgoPackageName == nil {
-		return nil, fmt.Errorf("file does not import %q", ginkgoImportPath)
+	if !importsGinkgoModule(src) {
+		return nil, errMissingGinkgoImport
+	}
+	// A file that imports only other packages of the Ginkgo module (internal helpers,
+	// say) has an empty outline rather than an error: editor integrations ask for the
+	// outline of arbitrary test files, and such a file is a valid one with no specs.
+	dsl := newDSLReferences(src)
+	if !dsl.importsDSL() {
+		return &outline{[]*ginkgoNode{}}, nil
 	}
 
 	root := ginkgoNode{}
@@ -37,7 +42,7 @@ func FromASTFile(fset *token.FileSet, src *ast.File) (*outline, error) {
 				// ast.CallExpr, this should never happen
 				panic(fmt.Errorf("node starting at %d, ending at %d is not an *ast.CallExpr", node.Pos(), node.End()))
 			}
-			gn, ok := ginkgoNodeFromCallExpr(fset, ce, ginkgoPackageName)
+			gn, ok := ginkgoNodeFromCallExpr(fset, ce, dsl)
 			if !ok {
 				// Node is not a Ginkgo spec or container, continue
 				return true
@@ -54,6 +59,7 @@ func FromASTFile(fset *token.FileSet, src *ast.File) (*outline, error) {
 			// Node is not a Ginkgo spec or container, so it was not pushed onto the stack, continue
 			return true
 		}
+		expandSubtree(lastVisitedGinkgoNode)
 		stack = stack[0 : len(stack)-1]
 		return true
 	})
@@ -127,4 +133,43 @@ func (o *outline) StringIndent(width int) string {
 	}
 
 	return b.String()
+}
+
+// expandSubtree restructures a DescribeTableSubtree node so that each Entry
+// child gets a copy of the subtree's spec nodes as its children. This mirrors
+// the runtime behavior where each Entry generates a container with the specs
+// defined in the DescribeTableSubtree body.
+func expandSubtree(gn *ginkgoNode) {
+	if !gn.isTableSubtree() {
+		return
+	}
+	subNodes, entries := splitSubtreeSubnodes(gn.Nodes)
+	gn.Nodes = entries
+	for _, entry := range entries {
+		entry.Nodes = copyOutlineNodes(subNodes)
+	}
+}
+
+func copyOutlineNodes(nodes []*ginkgoNode) []*ginkgoNode {
+	if len(nodes) == 0 {
+		return nodes
+	}
+	copies := make([]*ginkgoNode, len(nodes))
+	for i, node := range nodes {
+		cloned := *node
+		cloned.Nodes = copyOutlineNodes(node.Nodes)
+		copies[i] = &cloned
+	}
+	return copies
+}
+
+// splitSubtreeSubnodes splits the child nodes of a DescribeTableSubtree into
+// spec/container nodes (defined in the body) and Entry nodes.
+func splitSubtreeSubnodes(nodes []*ginkgoNode) ([]*ginkgoNode, []*ginkgoNode) {
+	for i, node := range nodes {
+		if strings.Contains(node.Name, "Entry") {
+			return nodes[:i], nodes[i:]
+		}
+	}
+	return nodes, nil
 }

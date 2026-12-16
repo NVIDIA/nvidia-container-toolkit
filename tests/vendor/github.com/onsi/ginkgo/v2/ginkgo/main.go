@@ -24,6 +24,7 @@ func GenerateCommands() []command.Command {
 		generators.BuildGenerateCommand(),
 		labels.BuildLabelsCommand(),
 		outline.BuildOutlineCommand(),
+		outline.BuildListPendingCommand(),
 		unfocus.BuildUnfocusCommand(),
 		BuildVersionCommand(),
 	}
@@ -41,6 +42,7 @@ func main() {
 			{Name: "nodot", Deprecation: types.Deprecations.Nodot()},
 		},
 	}
+	program.Commands = append(program.Commands, program.BuildCompletionCommand())
 
 	program.RunAndExit(os.Args)
 }
