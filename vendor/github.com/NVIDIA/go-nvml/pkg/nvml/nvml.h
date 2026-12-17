@@ -1,5 +1,5 @@
-/*** NVML VERSION: 13.5.37 ***/
-/*** From https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvml_dev/linux-x86_64/cuda_nvml_dev-linux-x86_64-13.5.37-archive.tar.xz ***/
+/*** NVML VERSION: 13.5.79 ***/
+/*** From https://developer.download.nvidia.com/compute/cuda/redist/cuda_nvml_dev/linux-x86_64/cuda_nvml_dev-linux-x86_64-13.5.79-archive.tar.xz ***/
 /*
  * Copyright 1993-2026 NVIDIA Corporation.  All rights reserved.
  *
@@ -3228,7 +3228,9 @@ typedef struct
 #define NVML_FI_DEV_GPU_TEMP                        308 //!< Current GPU temperature in degrees C with sub-degree precision
 #define NVML_FI_PWR_SMOOTHING_LIMITED_TIME          309 //!< Running total of time the GPU has been limited by power smoothing in ns
 
-#define NVML_FI_MAX                                 310 //!< One greater than the largest field ID defined above
+#define NVML_FI_DEV_NVLINK_GET_ADMIN_STATE          310 //!< The Admin state of the Nvlink, represented by NVML_NVLINK_ADMIN_STATE_*
+
+#define NVML_FI_MAX                                 311 //!< One greater than the largest field ID defined above
 
 /**
  * NVML_FI_DEV_MCLK_SWITCH_TYPE enumerations
@@ -4311,6 +4313,7 @@ typedef struct
 #define NVML_GPU_FABRIC_HEALTH_MASK_INCORRECT_CONFIGURATION_INCOMPATIBLE_GPU_FW  6 //!< Fabric Health Mask: Incorrect Configuration - Incompatible GPU Firmware
 #define NVML_GPU_FABRIC_HEALTH_MASK_INCORRECT_CONFIGURATION_INVALID_LOCATION     7 //!< Fabric Health Mask: Incorrect Configuration - Invalid Location
 #define NVML_GPU_FABRIC_HEALTH_MASK_INCORRECT_CONFIGURATION_GPU_STATE_INVALID    8 //!< Fabric Health Mask: Incorrect Configuration - GPU State Invalid
+#define NVML_GPU_FABRIC_HEALTH_MASK_INCORRECT_CONFIGURATION_FABRIC_OUT_OF_SYNC   9 //!< Fabric Health Mask: Incorrect Configuration - Fabric Out of Sync
 
 #define NVML_GPU_FABRIC_HEALTH_MASK_SHIFT_INCORRECT_CONFIGURATION 8                //!< Fabric Health Mask Bit Shift for Incorrect Configuration
 #define NVML_GPU_FABRIC_HEALTH_MASK_WIDTH_INCORRECT_CONFIGURATION 0xf              //!< Fabric Health Mask Width for Incorrect Configuration
@@ -4334,6 +4337,17 @@ typedef struct
 
 #define NVML_GPU_FABRIC_HEALTH_MASK_SHIFT_GFM_STATE  14        //!< Fabric Health Mask Bit Shift for Global Fabric Manager State
 #define NVML_GPU_FABRIC_HEALTH_MASK_WIDTH_GFM_STATE  0x3       //!< Fabric Health Mask Width for Global Fabric Manager State
+
+/**
+ * Fabric Access Capacity
+ */
+#define NVML_GPU_FABRIC_HEALTH_MASK_ACCESS_CAPACITY_NOT_SUPPORTED                0 //!< Fabric Health Mask: Access Capacity state not supported
+#define NVML_GPU_FABRIC_HEALTH_MASK_ACCESS_CAPACITY_FULL                         1 //!< Fabric Health Mask: Access Capacity is Full
+#define NVML_GPU_FABRIC_HEALTH_MASK_ACCESS_CAPACITY_LIMITED                      2 //!< Fabric Health Mask: Access Capacity is Limited
+#define NVML_GPU_FABRIC_HEALTH_MASK_ACCESS_CAPACITY_LIMITED_ADMIN_DISABLED_LINKS 3 //!< Fabric Health Mask: Access Capacity is Limited due to Admin Disabled Links
+
+#define NVML_GPU_FABRIC_HEALTH_MASK_SHIFT_ACCESS_CAPACITY 18        //!< Fabric Health Mask Bit Shift for Access Capacity
+#define NVML_GPU_FABRIC_HEALTH_MASK_WIDTH_ACCESS_CAPACITY 0x7       //!< Fabric Health Mask Width for Access Capacity
 
 /**
  * Fabric Health
@@ -4448,6 +4462,47 @@ typedef struct
     unsigned int             healthMask;                           //!< GPU Fabric health Status Mask. See NVML_GPU_FABRIC_HEALTH_MASK_*
     unsigned char            healthSummary;                        //!< GPU Fabric health summary. See NVML_GPU_FABRIC_HEALTH_SUMMARY_*
 } nvmlGpuFabricInfo_v4_t;
+
+/**
+ * GPU Fabric capabilities.
+ *
+ * A capability describes the fabric configuration for this GPU, and is static for
+ * the lifetime of the GPU partition. It is distinct from the health mask, which
+ * describes the current runtime condition. The macros below define individual
+ * bits in the \a fabricCaps member of \ref nvmlGpuFabricInfo_v5_t. Multiple bits
+ * may be set, so test a capability using bitwise AND. For example:
+ * \code
+ * if (gpuFabricInfo.fabricCaps &
+ *     NVML_GPU_FABRIC_CAP_UC_LOOPBACK_ENABLED)
+ * {
+ *     // NVLink traffic from this GPU can target the GPU itself.
+ * }
+ * \endcode
+ *
+ * \ref NVML_GPU_FABRIC_CAP_UC_LOOPBACK_ENABLED reports that the fabric manager enabled
+ * unicast loopback, so NVLink traffic from the GPU can target the GPU itself.
+ */
+#define NVML_GPU_FABRIC_CAP_UC_LOOPBACK_ENABLED      (1ULL << 2) //!< Fabric manager enabled unicast loopback: NVLink traffic from the GPU can target the GPU itself
+
+/**
+ * GPU Fabric information (v5).
+ *
+ * Extends v4 with \a fabricCaps, which reports what the fabric supports and
+ * what is enabled for this GPU partition. Capabilities cannot be inferred from
+ * \a healthMask: a condition that is not reported and a feature that is not
+ * enabled both read as NOT_SUPPORTED there.
+ */
+typedef struct
+{
+    unsigned char            clusterUuid[NVML_GPU_FABRIC_UUID_LEN]; //!< Uuid of the cluster to which this GPU belongs
+    nvmlReturn_t             status;                               //!< Probe Error status, if any. Must be checked only if state returns "complete".
+    nvmlGpuFabricClique_v1_t cliques[NVML_GPU_FABRIC_CLIQUE_MAX];  //!< Clique entries, sorted by ascending type then ascending id
+    unsigned int             numCliques;                           //!< Number of valid entries in \a cliques[]
+    nvmlGpuFabricState_t     state;                                //!< Current Probe State. See NVML_GPU_FABRIC_STATE_*
+    unsigned int             healthMask;                           //!< GPU Fabric health Status Mask. See NVML_GPU_FABRIC_HEALTH_MASK_*
+    unsigned char            healthSummary;                        //!< GPU Fabric health summary. See NVML_GPU_FABRIC_HEALTH_SUMMARY_*
+    unsigned long long       fabricCaps;                           //!< GPU Fabric capabilities. See NVML_GPU_FABRIC_CAP_*
+} nvmlGpuFabricInfo_v5_t;
 
 /** @} */
 
@@ -7404,6 +7459,7 @@ nvmlReturn_t DECLDIR nvmlDeviceSetAdaptiveTgpMode_v1(nvmlDevice_t device, nvmlEn
  *         - \ref NVML_ERROR_UNINITIALIZED     if the library has not been successfully initialized
  *         - \ref NVML_ERROR_INVALID_ARGUMENT  if \a device is invalid or \a info is NULL
  *         - \ref NVML_ERROR_NOT_SUPPORTED     if the device does not support Adaptive TGP Mode
+ *         - \ref NVML_ERROR_NOT_READY         if the Adaptive TGP Mode status is not available yet
  *         - \ref NVML_ERROR_GPU_IS_LOST       if the target GPU has fallen off the bus or is otherwise inaccessible
  *         - \ref NVML_ERROR_UNKNOWN           on any unexpected error
  *
@@ -8736,6 +8792,33 @@ nvmlReturn_t DECLDIR nvmlDeviceGetGpuFabricInfoV(nvmlDevice_t device,
  */
 nvmlReturn_t DECLDIR nvmlDeviceGetGpuFabricInfo_v4(nvmlDevice_t device,
                                                    nvmlGpuFabricInfo_v4_t *gpuFabricInfo);
+
+/**
+ * Retrieves GPU fabric information including per-type clique assignments and
+ * fabric capabilities.
+ *
+ * Returns fabric data via \ref nvmlGpuFabricInfo_v5_t. This is \ref
+ * nvmlDeviceGetGpuFabricInfo_v4 plus \a fabricCaps, which reports what the
+ * fabric supports and what is enabled for this GPU partition.
+ * See NVML_GPU_FABRIC_CAP_*.
+ *
+ * \code
+ *     nvmlGpuFabricInfo_v5_t fabricInfo = {0};
+ *     nvmlReturn_t result = nvmlDeviceGetGpuFabricInfo_v5(device, &fabricInfo);
+ * \endcode
+ *
+ * For Hopper &tm; or newer fully supported devices.
+ *
+ * @param device                               The identifier of the target device
+ * @param gpuFabricInfo                        Information about GPU fabric state, cliques and capabilities
+ *
+ * @return
+ *         - \ref NVML_SUCCESS                 Upon success
+ *         - \ref NVML_ERROR_NOT_SUPPORTED     If \a device doesn't support gpu fabric
+ *         - \ref NVML_ERROR_INVALID_ARGUMENT  If \a device or \a gpuFabricInfo is invalid
+ */
+nvmlReturn_t DECLDIR nvmlDeviceGetGpuFabricInfo_v5(nvmlDevice_t device,
+                                                   nvmlGpuFabricInfo_v5_t *gpuFabricInfo);
 
 /**
  * Get Conf Computing System capabilities.
@@ -10327,6 +10410,15 @@ nvmlReturn_t DECLDIR nvmlDeviceClearAccountingPids(nvmlDevice_t device);
 #define NVML_NVLINK_STATE_ACTIVE   0x1          //!< NVLink is active.
 #define NVML_NVLINK_STATE_SLEEP    0x2          //!< NVLink is in sleep state.
 #define NVML_NVLINK_STATE_ACTIVE_TRAFFIC_DISABLED 0x3 //!< NVLink is active, but not usable for traffic
+
+/*
+ * NVML_FI_DEV_NVLINK_GET_ADMIN_STATE state enums
+ */
+#define NVML_NVLINK_ADMIN_STATE_NOT_SUPPORTED 0x0 //!< NVLink Admin state is not supported
+#define NVML_NVLINK_ADMIN_STATE_INVALID       0x1 //!< NVLink Admin state is invalid
+#define NVML_NVLINK_ADMIN_STATE_UP            0x2 //!< NVLink Admin state is up
+#define NVML_NVLINK_ADMIN_STATE_DOWN          0x3 //!< NVLink Admin state is down
+#define NVML_NVLINK_ADMIN_STATE_DIAG          0x4 //!< NVLink Admin state is in diagnostic mode
 
 /**
  * Represents Nvlink Version
