@@ -4,8 +4,8 @@ github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAw
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/NVIDIA/go-nvlib v0.14.0 h1:gV+nOtdpHpc7G0mXt0amrZNXsTN7t26jWjB7OAamKgk=
 github.com/NVIDIA/go-nvlib v0.14.0/go.mod h1:JjRVwC+DQbMR4uFPrzWLGd4cYVh/8PraQcDsdrDXXMU=
-github.com/NVIDIA/go-nvml v0.13.5-0 h1:2AJgjNJ2TrvKON05NlqPRLvwcP/nW+VuCVdMt2zJP9A=
-github.com/NVIDIA/go-nvml v0.13.5-0/go.mod h1:fEymWBlTqky9Flgv5Aj3EFVdRqzxZjKl/TngyRcZAoI=
+github.com/NVIDIA/go-nvml v0.13.5-1 h1:Bo6WardsdQ6VXg65nci+6vrGMZGUjsSmJ2HJSYIfqg8=
+github.com/NVIDIA/go-nvml v0.13.5-1/go.mod h1:fEymWBlTqky9Flgv5Aj3EFVdRqzxZjKl/TngyRcZAoI=
 github.com/brianvoe/gofakeit/v7 v7.12.1 h1:df1tiI4SL1dR5Ix4D/r6a3a+nXBJ/OBGU5jEKRBmmqg=
 github.com/brianvoe/gofakeit/v7 v7.12.1/go.mod h1:QXuPeBw164PJCzCUZVmgpgHJ3Llj49jSLVkKPMtxtxA=
 github.com/containerd/log v0.1.0 h1:TCJt7ioM2cr/tfR8GPbGf9/VRAX8D2B4PjzCpfX540I=

@@ -3387,7 +3387,18 @@ func (l *library) DeviceGetGpuFabricInfo_v4(device Device) (GpuFabricInfo_v4, Re
 
 func (device nvmlDevice) GetGpuFabricInfo_v4() (GpuFabricInfo_v4, Return) {
 	var info GpuFabricInfo_v4
-	ret := nvmlDeviceGetGpuFabricInfo_v4(device, &info)
+	ret := deviceGetGpuFabricInfo_v4(device, &info)
+	return info, ret
+}
+
+// nvml.DeviceGetGpuFabricInfo_v5()
+func (l *library) DeviceGetGpuFabricInfo_v5(device Device) (GpuFabricInfo_v5, Return) {
+	return device.GetGpuFabricInfo_v5()
+}
+
+func (device nvmlDevice) GetGpuFabricInfo_v5() (GpuFabricInfo_v5, Return) {
+	var info GpuFabricInfo_v5
+	ret := deviceGetGpuFabricInfo_v5(device, &info)
 	return info, ret
 }
 
@@ -3533,6 +3544,15 @@ func (device nvmlDevice) GetVgpuProcessesUtilizationInfo() (VgpuProcessesUtiliza
 	var vgpuProcUtilInfo VgpuProcessesUtilizationInfo
 	vgpuProcUtilInfo.Version = STRUCT_VERSION(vgpuProcUtilInfo, 1)
 	ret := nvmlDeviceGetVgpuProcessesUtilizationInfo(device, &vgpuProcUtilInfo)
+	if ret != ERROR_INSUFFICIENT_SIZE || vgpuProcUtilInfo.VgpuProcessCount == 0 {
+		return vgpuProcUtilInfo, ret
+	}
+	var pinner runtime.Pinner
+	vgpuProcUtilArray := make([]VgpuProcessUtilizationInfo_v1, vgpuProcUtilInfo.VgpuProcessCount)
+	vgpuProcUtilInfo.VgpuProcUtilArray = &vgpuProcUtilArray[0]
+	pinner.Pin(&vgpuProcUtilArray[0])
+	defer pinner.Unpin()
+	ret = nvmlDeviceGetVgpuProcessesUtilizationInfo(device, &vgpuProcUtilInfo)
 	return vgpuProcUtilInfo, ret
 }
 
