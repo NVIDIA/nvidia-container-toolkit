@@ -34,6 +34,9 @@ import (
 
 type command struct {
 	logger logger.Interface
+	// nvmllib allows the NVML library to be overridden for testing.
+	// If nil, the library is located from the driver root at runtime.
+	nvmllib nvml.Interface
 }
 
 const (
@@ -167,22 +170,25 @@ func (m command) run(_ *cli.Command, cfg *config) error {
 }
 
 func (m command) runApplyCudaMemoryLimits(cgroupPath string, requestBytes uint64, limitBytes uint64, driverRoot string, gpuIDs []string) error {
-	driverLibLocator := lookup.NewLibraryLocator(
-		lookup.WithLogger(m.logger),
-		lookup.WithRoot(driverRoot),
-	)
+	nvmllib := m.nvmllib
+	if nvmllib == nil {
+		driverLibLocator := lookup.NewLibraryLocator(
+			lookup.WithLogger(m.logger),
+			lookup.WithRoot(driverRoot),
+		)
 
-	candidates, err := driverLibLocator.Locate("libnvidia-ml.so.1")
-	if err != nil {
-		return fmt.Errorf("failed to locate libnvidia-ml.so.1: %w", err)
+		candidates, err := driverLibLocator.Locate("libnvidia-ml.so.1")
+		if err != nil {
+			return fmt.Errorf("failed to locate libnvidia-ml.so.1: %w", err)
+		}
+		if len(candidates) == 0 {
+			return fmt.Errorf("no libnvidia-ml.so.1 found")
+		}
+
+		m.logger.Infof("driver library found: %s", candidates[0])
+
+		nvmllib = nvml.New(nvml.WithLibraryPath(candidates[0]))
 	}
-	if len(candidates) == 0 {
-		return fmt.Errorf("no libnvidia-ml.so.1 found")
-	}
-
-	m.logger.Infof("driver library found: %s", candidates[0])
-
-	nvmllib := nvml.New(nvml.WithLibraryPath(candidates[0]))
 	ret := nvmllib.Init()
 	if ret != nvml.SUCCESS {
 		return fmt.Errorf("failed to initialize nvml: %w", ret)
@@ -199,7 +205,28 @@ func (m command) runApplyCudaMemoryLimits(cgroupPath string, requestBytes uint64
 		if device == nil {
 			return fmt.Errorf("empty GPU device handle: %s", gpuID)
 		}
+
+		// CUDA memory limits only apply to devices with dedicated frame
+		// buffer memory. Integrated GPUs (e.g. GB10, Orin, or Thor) use
+		// system memory, report no frame buffer memory through NVML, and do
+		// not support the memory limits APIs. Imposing a cgroup memory limit
+		// on a container using such a device would be incorrect, so the
+		// limit is skipped for these devices instead.
+		memory, ret := device.GetMemoryInfo()
+		if ret == nvml.ERROR_NOT_SUPPORTED || (ret == nvml.SUCCESS && memory.Total == 0) {
+			m.logger.Warningf("skipping apply-cuda-memory-limits for gpu %q: no frame buffer memory reported (integrated GPU?)", gpuID)
+			continue
+		}
+
 		ret = device.SetMemoryLimits_v1(cgroupPath, requestBytes, limitBytes)
+		if ret == nvml.ERROR_NOT_SUPPORTED {
+			// The driver does not support setting memory limits for this
+			// device. This is expected on integrated GPUs, for example.
+			// Skipping instead of failing allows containers to start even
+			// when the CDI spec includes the hook for such devices.
+			m.logger.Warningf("skipping apply-cuda-memory-limits for gpu %q: setting memory limits is not supported", gpuID)
+			continue
+		}
 		if ret != nvml.SUCCESS {
 			return fmt.Errorf("failed to set memory limits for gpu %q: %w", gpuID, ret)
 		}
