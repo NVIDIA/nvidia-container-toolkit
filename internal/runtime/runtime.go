@@ -19,7 +19,6 @@ package runtime
 import (
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/opencontainers/runtime-spec/specs-go"
 
@@ -95,23 +94,7 @@ func (r rt) Errorf(format string, args ...any) {
 	r.logger.Errorf(format, args...)
 }
 
-// TODO: This should be refactored / combined with parseArgs in logger.
 func hasVersionFlag(args []string) bool {
-	for i := range args {
-		param := args[i]
-
-		parts := strings.SplitN(param, "=", 2)
-		trimmed := strings.TrimLeft(parts[0], "-")
-		// If this is not a flag we continue
-		if parts[0] == trimmed {
-			continue
-		}
-
-		// Check the version flag
-		if trimmed == "version" {
-			return true
-		}
-	}
-
-	return false
+	_, version := parseArgs(args)
+	return version
 }

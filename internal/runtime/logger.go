@@ -48,7 +48,7 @@ func NewLogger() *Logger {
 // Update constructs a Logger with a preddefined formatter
 func (l *Logger) Update(filename string, logLevel string, argv []string) {
 
-	configFromArgs := parseArgs(argv)
+	configFromArgs, _ := parseArgs(argv)
 
 	level, logLevelError := configFromArgs.getLevel(logLevel)
 	defer func() {
@@ -191,7 +191,7 @@ func (c loggerConfig) getLevel(logLevel string) (logrus.Level, error) {
 }
 
 // Informed by Taken from https://github.com/opencontainers/runc/blob/7fd8b57001f5bfa102e89cb434d96bf71f7c1d35/main.go#L182
-func parseArgs(args []string) loggerConfig {
+func parseArgs(args []string) (loggerConfig, bool) {
 	c := loggerConfig{}
 
 	expected := map[string]*string{
@@ -250,5 +250,5 @@ func parseArgs(args []string) loggerConfig {
 		found[trimmed] = true
 	}
 
-	return c
+	return c, found["version"]
 }
