@@ -1,0 +1,40 @@
+# Copyright 2026 NVIDIA CORPORATION
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+redirects:
+  # Legacy URLs for the default release may be unversioned or use /latest or /1.20.2.
+  - source: '/container-toolkit:current(/latest|/1\.20\.2|)/:page(index|concepts|overview).html'
+    destination: /container-toolkit
+  - source: '/container-toolkit:current(/latest|/1\.20\.2|)/:alias(distro/amazon-linux|distro/centos8|distro/rhel7|distro/suse15|distro/ubuntu|install/nvidia-container-toolkit|install/repo-apt|install/repo-yum|install/repo-zypper|nvidia-containerd|nvidia-docker|nvidia-podman|user-guide).html'
+    destination: /container-toolkit/install-guide
+  - source: '/container-toolkit:current(/latest|/1\.20\.2|)/runtime/docker.html'
+    destination: /container-toolkit/docker-specialized
+  - source: '/container-toolkit:current(/latest|/1\.20\.2|)/:page(arch-overview|cdi-support|docker-specialized|install-guide|release-notes|sample-workload|supported-platforms|troubleshooting).html'
+    destination: '/container-toolkit/:page(arch-overview|cdi-support|docker-specialized|install-guide|release-notes|sample-workload|supported-platforms|troubleshooting)'
+
+  # Keep the /latest alias on Fern's default version.
+  - source: /container-toolkit/latest
+    destination: /container-toolkit
+  - source: '/container-toolkit/latest/:page(arch-overview|cdi-support|docker-specialized|install-guide|release-notes|sample-workload|supported-platforms|troubleshooting)'
+    destination: '/container-toolkit/:page(arch-overview|cdi-support|docker-specialized|install-guide|release-notes|sample-workload|supported-platforms|troubleshooting)'
+
+  # Preserve the release when redirecting legacy URLs for older releases.
+  - source: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/:page(index|concepts|overview).html'
+    destination: '/container-toolkit/:version(1\.19\.1|1\.18\.2)'
+  - source: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/:alias(distro/amazon-linux|distro/centos8|distro/rhel7|distro/suse15|distro/ubuntu|install/nvidia-container-toolkit|install/repo-apt|install/repo-yum|install/repo-zypper|nvidia-containerd|nvidia-docker|nvidia-podman|user-guide).html'
+    destination: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/install-guide'
+  - source: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/runtime/docker.html'
+    destination: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/docker-specialized'
+  - source: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/:page(arch-overview|cdi-support|docker-specialized|install-guide|release-notes|sample-workload|supported-platforms|troubleshooting).html'
+    destination: '/container-toolkit/:version(1\.19\.1|1\.18\.2)/:page(arch-overview|cdi-support|docker-specialized|install-guide|release-notes|sample-workload|supported-platforms|troubleshooting)'
