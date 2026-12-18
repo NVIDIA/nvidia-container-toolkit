@@ -386,23 +386,29 @@ func processLdsoconfFile(ldsoconfFilename string) ([]string, []string, error) {
 
 		if patterns, ok := ldsoconfDirective(line, "include"); ok {
 			for _, pattern := range strings.FieldsFunc(patterns, isBlank) {
-				include, err := filepath.Glob(resolveIncludePattern(ldsoconfFilename, pattern))
+				pattern = resolveIncludePattern(ldsoconfFilename, pattern)
+				include, err := filepath.Glob(pattern)
 				if err != nil {
 					// Only ErrBadPattern. ldconfig reports a malformed pattern
 					// as no match and carries on.
 					continue
 				}
-				includedFilenames = append(includedFilenames, include...)
+				for _, match := range include {
+					if !matchesImplicitDot(pattern, match) {
+						includedFilenames = append(includedFilenames, match)
+					}
+				}
 			}
 			continue
 		}
 		if _, ok := ldsoconfDirective(line, "hwcap"); ok {
-			// Not a directory. ldconfig has ignored this directive since 2.33
-			// and only reports it.
+			// ldconfig never treats hwcap as a directory.
 			continue
 		}
 
-		directories = append(directories, strings.TrimSpace(line))
+		if dir := strings.TrimRight(strings.TrimSpace(line), "/"); dir != "" {
+			directories = append(directories, dir)
+		}
 	}
 	return directories, includedFilenames, nil
 }
@@ -434,13 +440,30 @@ func ldsoconfDirective(line string, directive string) (string, bool) {
 	return rest[1:], true
 }
 
+// Unlike filepath.Glob, glibc glob without GLOB_PERIOD requires an explicit
+// leading dot in each pattern component that matches a hidden name.
+func matchesImplicitDot(pattern, match string) bool {
+	parts := strings.Split(filepath.Clean(pattern), "/")
+	for i, name := range strings.Split(filepath.Clean(match), "/") {
+		if !strings.HasPrefix(name, ".") || i >= len(parts) {
+			continue
+		}
+		if !strings.HasPrefix(parts[i], ".") && !strings.HasPrefix(parts[i], `\.`) {
+			return true
+		}
+	}
+	return false
+}
+
 // resolveIncludePattern resolves a relative include pattern against the
 // directory of the file that holds it, as ldconfig does.
 func resolveIncludePattern(ldsoconfFilename string, pattern string) string {
 	if filepath.IsAbs(pattern) || !strings.Contains(ldsoconfFilename, "/") {
 		return pattern
 	}
-	return filepath.Join(filepath.Dir(ldsoconfFilename), pattern)
+	// Joining would collapse missing/../x.conf to x.conf before the
+	// filesystem has a chance to reject the missing component.
+	return filepath.Dir(ldsoconfFilename) + "/" + pattern
 }
 
 // createMuslPathFileIfRequired creates a musl .path file that allows libraries

@@ -257,6 +257,30 @@ func TestProcessLdsoconfFile(t *testing.T) {
 		expectedIncludes    []string
 	}{
 		{
+			description: "trailing slashes are stripped without resolving parent references",
+			files: map[string]string{
+				"ld.so.conf": "/usr/lib///  # libs\n///\n/a/../b/\n",
+			},
+			expectedDirectories: []string{"/usr/lib", "/a/../b"},
+		},
+		{
+			description: "a missing component before dot dot prevents a match",
+			files: map[string]string{
+				"ld.so.conf": "include missing/../x.conf\n",
+				"x.conf":     "",
+			},
+		},
+		{
+			description: "wildcards skip hidden files and directories unless explicitly requested",
+			files: map[string]string{
+				"ld.so.conf":       "include */*.conf\ninclude conf/.*.conf\ninclude .hidden/*.conf\n",
+				"conf/a.conf":      "",
+				"conf/.extra.conf": "",
+				".hidden/b.conf":   "",
+			},
+			expectedIncludes: []string{"conf/a.conf", "conf/.extra.conf", ".hidden/b.conf"},
+		},
+		{
 			description: "a comment at the end of a line is not part of the directory",
 			files: map[string]string{
 				"ld.so.conf": "/usr/local/lib # vendor libraries\n/opt/lib\t# and these\n",
