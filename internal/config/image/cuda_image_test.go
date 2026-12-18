@@ -846,6 +846,67 @@ func TestCDIDeviceRequestsFromAnnotations(t *testing.T) {
 	}
 }
 
+func TestGetDriverCapabilities(t *testing.T) {
+	testCases := []struct {
+		description          string
+		env                  []string
+		expectedCapabilities []string
+		expectedHasGraphics  bool
+	}{
+		{
+			description:          "envvar unset",
+			env:                  []string{},
+			expectedCapabilities: nil,
+		},
+		{
+			description:          "empty envvar",
+			env:                  []string{"NVIDIA_DRIVER_CAPABILITIES="},
+			expectedCapabilities: nil,
+		},
+		{
+			description:          "comma-separated list",
+			env:                  []string{"NVIDIA_DRIVER_CAPABILITIES=compute,graphics"},
+			expectedCapabilities: []string{"compute", "graphics"},
+			expectedHasGraphics:  true,
+		},
+		{
+			description:          "spaces after separator are trimmed",
+			env:                  []string{"NVIDIA_DRIVER_CAPABILITIES=compute, graphics"},
+			expectedCapabilities: []string{"compute", "graphics"},
+			expectedHasGraphics:  true,
+		},
+		{
+			description:          "trailing space is trimmed",
+			env:                  []string{"NVIDIA_DRIVER_CAPABILITIES=graphics "},
+			expectedCapabilities: []string{"graphics"},
+			expectedHasGraphics:  true,
+		},
+		{
+			description:          "leading space is trimmed for all",
+			env:                  []string{"NVIDIA_DRIVER_CAPABILITIES= all"},
+			expectedCapabilities: []string{"all"},
+			expectedHasGraphics:  true,
+		},
+		{
+			description:          "empty entries are skipped",
+			env:                  []string{"NVIDIA_DRIVER_CAPABILITIES=compute,,graphics"},
+			expectedCapabilities: []string{"compute", "graphics"},
+			expectedHasGraphics:  true,
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.description, func(t *testing.T) {
+			image, err := New(WithEnv(tc.env))
+			require.NoError(t, err)
+
+			capabilities := image.GetDriverCapabilities()
+			require.EqualValues(t, tc.expectedCapabilities, capabilities.List())
+			require.Equal(t, tc.expectedHasGraphics, capabilities.Has(DriverCapabilityGraphics))
+		})
+	}
+}
+
 func makeTestMounts(paths ...string) []specs.Mount {
 	var mounts []specs.Mount
 	for _, path := range paths {
