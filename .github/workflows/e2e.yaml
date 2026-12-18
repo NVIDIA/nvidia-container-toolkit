@@ -74,7 +74,7 @@ jobs:
           role-duration-seconds: 7200
 
       - name: Set up Holodeck (${{ matrix.driver_branch }})
-        uses: NVIDIA/holodeck@v0.3.6
+        uses: NVIDIA/holodeck@v0.3.7
         with:
           aws_access_key_id: ${{ env.AWS_ACCESS_KEY_ID }}
           aws_secret_access_key: ${{ env.AWS_SECRET_ACCESS_KEY }}
