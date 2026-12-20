@@ -105,6 +105,7 @@ var (
 	DeviceGetGpuFabricInfo                            = libnvml.DeviceGetGpuFabricInfo
 	DeviceGetGpuFabricInfoV                           = libnvml.DeviceGetGpuFabricInfoV
 	DeviceGetGpuFabricInfo_v4                         = libnvml.DeviceGetGpuFabricInfo_v4
+	DeviceGetGpuFabricInfo_v5                         = libnvml.DeviceGetGpuFabricInfo_v5
 	DeviceGetGpuInstanceById                          = libnvml.DeviceGetGpuInstanceById
 	DeviceGetGpuInstanceId                            = libnvml.DeviceGetGpuInstanceId
 	DeviceGetGpuInstancePossiblePlacements            = libnvml.DeviceGetGpuInstancePossiblePlacements
@@ -526,6 +527,7 @@ type Interface interface {
 	DeviceGetGpuFabricInfo(Device) (GpuFabricInfo, Return)
 	DeviceGetGpuFabricInfoV(Device) GpuFabricInfoHandler
 	DeviceGetGpuFabricInfo_v4(Device) (GpuFabricInfo_v4, Return)
+	DeviceGetGpuFabricInfo_v5(Device) (GpuFabricInfo_v5, Return)
 	DeviceGetGpuInstanceById(Device, int) (GpuInstance, Return)
 	DeviceGetGpuInstanceId(Device) (int, Return)
 	DeviceGetGpuInstancePossiblePlacements(Device, *GpuInstanceProfileInfo) ([]GpuInstancePlacement, Return)
@@ -943,6 +945,7 @@ type Device interface {
 	GetGpuFabricInfo() (GpuFabricInfo, Return)
 	GetGpuFabricInfoV() GpuFabricInfoHandler
 	GetGpuFabricInfo_v4() (GpuFabricInfo_v4, Return)
+	GetGpuFabricInfo_v5() (GpuFabricInfo_v5, Return)
 	GetGpuInstanceById(int) (GpuInstance, Return)
 	GetGpuInstanceId() (int, Return)
 	GetGpuInstancePossiblePlacements(*GpuInstanceProfileInfo) ([]GpuInstancePlacement, Return)

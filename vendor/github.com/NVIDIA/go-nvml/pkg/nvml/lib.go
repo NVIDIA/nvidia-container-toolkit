@@ -169,6 +169,9 @@ var nvmlDeviceGetGpuInstancePossiblePlacements = nvmlDeviceGetGpuInstancePossibl
 var nvmlVgpuInstanceGetLicenseInfo = nvmlVgpuInstanceGetLicenseInfo_v1
 var nvmlDeviceGetDriverModel = nvmlDeviceGetDriverModel_v1
 
+var deviceGetGpuFabricInfo_v4 = deviceGetGpuFabricInfo_v4NotFound
+var deviceGetGpuFabricInfo_v5 = deviceGetGpuFabricInfo_v5NotFound
+
 // BlacklistDeviceInfo was replaced by ExcludedDeviceInfo
 type BlacklistDeviceInfo = ExcludedDeviceInfo
 
@@ -296,5 +299,13 @@ func (l *library) updateVersionedSymbols() {
 	err = l.dl.Lookup("nvmlDeviceGetDriverModel_v2")
 	if err == nil {
 		nvmlDeviceGetDriverModel = nvmlDeviceGetDriverModel_v2
+	}
+	err = l.dl.Lookup("nvmlDeviceGetGpuFabricInfo_v4")
+	if err == nil {
+		deviceGetGpuFabricInfo_v4 = nvmlDeviceGetGpuFabricInfo_v4
+	}
+	err = l.dl.Lookup("nvmlDeviceGetGpuFabricInfo_v5")
+	if err == nil {
+		deviceGetGpuFabricInfo_v5 = nvmlDeviceGetGpuFabricInfo_v5
 	}
 }
