@@ -273,6 +273,9 @@ var _ nvml.Interface = &Interface{}
 //			DeviceGetGpuFabricInfo_v4Func: func(device nvml.Device) (nvml.GpuFabricInfo_v4, nvml.Return) {
 //				panic("mock out the DeviceGetGpuFabricInfo_v4 method")
 //			},
+//			DeviceGetGpuFabricInfo_v5Func: func(device nvml.Device) (nvml.GpuFabricInfo_v5, nvml.Return) {
+//				panic("mock out the DeviceGetGpuFabricInfo_v5 method")
+//			},
 //			DeviceGetGpuInstanceByIdFunc: func(device nvml.Device, n int) (nvml.GpuInstance, nvml.Return) {
 //				panic("mock out the DeviceGetGpuInstanceById method")
 //			},
@@ -1524,6 +1527,9 @@ type Interface struct {
 
 	// DeviceGetGpuFabricInfo_v4Func mocks the DeviceGetGpuFabricInfo_v4 method.
 	DeviceGetGpuFabricInfo_v4Func func(device nvml.Device) (nvml.GpuFabricInfo_v4, nvml.Return)
+
+	// DeviceGetGpuFabricInfo_v5Func mocks the DeviceGetGpuFabricInfo_v5 method.
+	DeviceGetGpuFabricInfo_v5Func func(device nvml.Device) (nvml.GpuFabricInfo_v5, nvml.Return)
 
 	// DeviceGetGpuInstanceByIdFunc mocks the DeviceGetGpuInstanceById method.
 	DeviceGetGpuInstanceByIdFunc func(device nvml.Device, n int) (nvml.GpuInstance, nvml.Return)
@@ -2987,6 +2993,11 @@ type Interface struct {
 		}
 		// DeviceGetGpuFabricInfo_v4 holds details about calls to the DeviceGetGpuFabricInfo_v4 method.
 		DeviceGetGpuFabricInfo_v4 []struct {
+			// Device is the device argument value.
+			Device nvml.Device
+		}
+		// DeviceGetGpuFabricInfo_v5 holds details about calls to the DeviceGetGpuFabricInfo_v5 method.
+		DeviceGetGpuFabricInfo_v5 []struct {
 			// Device is the device argument value.
 			Device nvml.Device
 		}
@@ -5016,6 +5027,7 @@ type Interface struct {
 	lockDeviceGetGpuFabricInfo                            sync.RWMutex
 	lockDeviceGetGpuFabricInfoV                           sync.RWMutex
 	lockDeviceGetGpuFabricInfo_v4                         sync.RWMutex
+	lockDeviceGetGpuFabricInfo_v5                         sync.RWMutex
 	lockDeviceGetGpuInstanceById                          sync.RWMutex
 	lockDeviceGetGpuInstanceId                            sync.RWMutex
 	lockDeviceGetGpuInstancePossiblePlacements            sync.RWMutex
@@ -8159,6 +8171,38 @@ func (mock *Interface) DeviceGetGpuFabricInfo_v4Calls() []struct {
 	mock.lockDeviceGetGpuFabricInfo_v4.RLock()
 	calls = mock.calls.DeviceGetGpuFabricInfo_v4
 	mock.lockDeviceGetGpuFabricInfo_v4.RUnlock()
+	return calls
+}
+
+// DeviceGetGpuFabricInfo_v5 calls DeviceGetGpuFabricInfo_v5Func.
+func (mock *Interface) DeviceGetGpuFabricInfo_v5(device nvml.Device) (nvml.GpuFabricInfo_v5, nvml.Return) {
+	if mock.DeviceGetGpuFabricInfo_v5Func == nil {
+		panic("Interface.DeviceGetGpuFabricInfo_v5Func: method is nil but Interface.DeviceGetGpuFabricInfo_v5 was just called")
+	}
+	callInfo := struct {
+		Device nvml.Device
+	}{
+		Device: device,
+	}
+	mock.lockDeviceGetGpuFabricInfo_v5.Lock()
+	mock.calls.DeviceGetGpuFabricInfo_v5 = append(mock.calls.DeviceGetGpuFabricInfo_v5, callInfo)
+	mock.lockDeviceGetGpuFabricInfo_v5.Unlock()
+	return mock.DeviceGetGpuFabricInfo_v5Func(device)
+}
+
+// DeviceGetGpuFabricInfo_v5Calls gets all the calls that were made to DeviceGetGpuFabricInfo_v5.
+// Check the length with:
+//
+//	len(mockedInterface.DeviceGetGpuFabricInfo_v5Calls())
+func (mock *Interface) DeviceGetGpuFabricInfo_v5Calls() []struct {
+	Device nvml.Device
+} {
+	var calls []struct {
+		Device nvml.Device
+	}
+	mock.lockDeviceGetGpuFabricInfo_v5.RLock()
+	calls = mock.calls.DeviceGetGpuFabricInfo_v5
+	mock.lockDeviceGetGpuFabricInfo_v5.RUnlock()
 	return calls
 }
 

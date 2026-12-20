@@ -1359,6 +1359,17 @@ type GpuFabricInfo_v4 struct {
 	Pad_cgo_0     [3]byte
 }
 
+type GpuFabricInfo_v5 struct {
+	ClusterUuid   [16]uint8
+	Status        uint32
+	Cliques       [64]GpuFabricClique_v1
+	NumCliques    uint32
+	State         uint8
+	HealthMask    uint32
+	HealthSummary uint8
+	FabricCaps    uint64
+}
+
 type GpuOperationalEventConfig_v1 struct {
 	Uuid        [96]int8
 	MinLogLevel uint32
