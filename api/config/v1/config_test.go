@@ -437,6 +437,47 @@ func TestAssertValid(t *testing.T) {
 				},
 			},
 		},
+		{
+			description: "feature flag allows empty ldconfig path",
+			config: &Config{
+				NVIDIAContainerCLIConfig: ContainerCLIConfig{
+					Ldconfig: "",
+				},
+				Features: features{
+					AllowLDConfigFromContainer: new(feature(true)),
+				},
+			},
+		},
+		{
+			description: "bare @ host ldconfig path is invalid",
+			config: &Config{
+				NVIDIAContainerCLIConfig: ContainerCLIConfig{
+					Ldconfig: "@",
+				},
+			},
+			expectedError: errInvalidConfig,
+		},
+		{
+			description: "non-absolute host ldconfig path is invalid",
+			config: &Config{
+				NVIDIAContainerCLIConfig: ContainerCLIConfig{
+					Ldconfig: "@sbin/ldconfig",
+				},
+			},
+			expectedError: errInvalidConfig,
+		},
+		{
+			description: "non-absolute container ldconfig path is invalid even with feature flag",
+			config: &Config{
+				NVIDIAContainerCLIConfig: ContainerCLIConfig{
+					Ldconfig: "sbin/ldconfig",
+				},
+				Features: features{
+					AllowLDConfigFromContainer: new(feature(true)),
+				},
+			},
+			expectedError: errInvalidConfig,
+		},
 	}
 
 	for _, tc := range testCases {
