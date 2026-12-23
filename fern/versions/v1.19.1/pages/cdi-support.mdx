@@ -1,0 +1,261 @@
+---
+title: "Support for Container Device Interface"
+description: "As of the v1.12.0 release, the NVIDIA Container Toolkit includes support for generating Container Device Interface (CDI) specifications."
+slug: cdi-support
+---
+
+{/* Date: November 11 2022 */}
+
+{/* Author: elezar (elezar@nvidia.com)
+ Author: ArangoGutierrez (eduardoa@nvidia.com) */}
+
+{/* headings (h1/h2/h3/h4/h5) are # * = - */}
+
+<Anchor id="cdi-support"></Anchor>
+
+## About the Container Device Interface
+
+As of the `v1.12.0` release, the NVIDIA Container Toolkit includes support for generating Container Device Interface (CDI) specifications.
+
+CDI is an open specification for container runtimes that abstracts what *access* to a device, such as an NVIDIA GPU, means, and standardizes access across container runtimes.
+Popular container runtimes can read and process the specification to ensure that a device is available in a container.
+CDI simplifies adding support for devices such as NVIDIA GPUs because the specification is applicable to all container runtimes that support CDI.
+
+CDI also improves the compatibility of the NVIDIA container stack with certain features such as rootless containers.
+
+## Generating a CDI Specification
+
+### Prerequisites
+
+- You installed either the NVIDIA Container Toolkit or you installed the `nvidia-container-toolkit-base` package.
+The base package includes the container runtime and the `nvidia-ctk` command-line interface, but avoids
+installing the container runtime hook and transitive dependencies.
+The hook and dependencies are not needed on machines that use CDI exclusively.
+
+- You installed an NVIDIA GPU Driver.
+
+<Anchor id="automatic-cdi-specification-generation"></Anchor>
+
+### Automatic CDI Specification Generation
+
+As of NVIDIA Container Toolkit `v1.18.0`, the CDI specification is automatically generated and updated by a systemd service called `nvidia-cdi-refresh`. This service:
+
+- Automatically generates the CDI specification at `/var/run/cdi/nvidia.yaml` when:
+
+  -   The NVIDIA Container Toolkit is installed or upgraded
+
+  -   The NVIDIA GPU drivers are installed or upgraded
+
+  -   The system is rebooted
+
+This ensures that the CDI specifications are up to date for the current driver
+and device configuration and that CDI Devices defined in these specifications are
+available when using native CDI support in container engines such as Docker or Podman.
+
+Run the following command to list the available CDI Devices:
+
+```bash
+nvidia-ctk cdi list
+```
+
+#### Known Limitations
+
+The `nvidia-cdi-refresh` service does not currently handle the following situations:
+
+- The removal of NVIDIA GPU drivers
+
+- The reconfiguration of MIG devices
+
+For these scenarios, the regeneration of CDI specifications must be [manually triggered](#manual-cdi-specification-generation).
+
+#### Customizing the Automatic CDI Refresh Service
+
+To customize the behavior of the `nvidia-cdi-refresh` service, add
+environment variables to `/etc/nvidia-container-toolkit/nvidia-cdi-refresh.env`. These
+variables affect the behavior of the `nvidia-ctk cdi generate` command.
+
+For example, to enable debug logging, update the configuration file
+as follows:
+
+```text
+# /etc/nvidia-container-toolkit/nvidia-cdi-refresh.env
+NVIDIA_CTK_DEBUG=1
+```
+
+For a complete list of available environment variables, run `nvidia-ctk cdi generate --help` to view the command’s documentation.
+
+<Info>
+Modifications to the environment file require a systemd reload and restarting the
+service to take effect
+
+</Info>
+
+```bash
+sudo systemctl daemon-reload
+sudo systemctl restart nvidia-cdi-refresh.service
+```
+
+#### Managing the CDI Refresh Service
+
+The `nvidia-cdi-refresh` service consists of two systemd units:
+
+- `nvidia-cdi-refresh.path`: Monitors for changes to the system and triggers the service.
+
+- `nvidia-cdi-refresh.service`: Generates the CDI specifications for all available devices based on
+the default configuration and any overrides in the environment file.
+
+These services can be managed using standard systemd commands.
+
+When working as expected, the `nvidia-cdi-refresh.path` service is enabled and active, and the
+`nvidia-cdi-refresh.service` is enabled and has run at least once. For example:
+
+```bash
+sudo systemctl status nvidia-cdi-refresh.path
+```
+
+```text
+● nvidia-cdi-refresh.path - Trigger CDI refresh on NVIDIA driver install / uninstall events
+     Loaded: loaded (/etc/systemd/system/nvidia-cdi-refresh.path; enabled; preset: enabled)
+     Active: active (waiting) since Fri 2025-06-27 06:04:54 EDT; 1h 47min ago
+   Triggers: ● nvidia-cdi-refresh.service
+```
+
+```bash
+sudo systemctl status nvidia-cdi-refresh.service
+```
+
+```text
+○ nvidia-cdi-refresh.service - Refresh NVIDIA CDI specification file
+     Loaded: loaded (/etc/systemd/system/nvidia-cdi-refresh.service; enabled; preset: enabled)
+     Active: inactive (dead) since Fri 2025-06-27 07:17:26 EDT; 34min ago
+TriggeredBy: ● nvidia-cdi-refresh.path
+    Process: 1317511 ExecStart=/usr/bin/nvidia-ctk cdi generate --output=/var/run/cdi/nvidia.yaml (code=exited, status=0/SUCCESS)
+   Main PID: 1317511 (code=exited, status=0/SUCCESS)
+        CPU: 562ms
+...
+```
+
+If these are not enabled as expected, enable them by running:
+
+```bash
+sudo systemctl enable --now nvidia-cdi-refresh.path
+sudo systemctl enable --now nvidia-cdi-refresh.service
+```
+
+#### Troubleshooting CDI Specification Generation and Resolution
+
+If CDI specifications for available devices are not generated or updated as expected,
+check the logs for the `nvidia-cdi-refresh.service` by running:
+
+```bash
+sudo journalctl -u nvidia-cdi-refresh.service
+```
+
+In most cases, restarting the service should be sufficient to trigger the (re)generation
+of CDI specifications:
+
+```bash
+sudo systemctl restart nvidia-cdi-refresh.service
+```
+
+Running:
+
+```bash
+nvidia-ctk --debug cdi list
+```
+
+Shows a list of available CDI Devices and any errors that occurred when loading CDI
+Specifications from `/etc/cdi` or `/var/run/cdi`.
+
+### Manual CDI Specification Generation
+
+As of the NVIDIA Container Toolkit `v1.18.0`, the recommended mechanism to regenerate CDI specifications is to restart the `nvidia-cdi-refresh.service`:
+
+```bash
+sudo systemctl restart nvidia-cdi-refresh.service
+```
+
+If this does not work, or you need more flexibility, use the `nvidia-ctk cdi generate` command
+directly:
+
+```bash
+sudo nvidia-ctk cdi generate --output=/var/run/cdi/nvidia.yaml
+```
+
+## Running a Workload with CDI
+
+Using CDI to inject NVIDIA devices can conflict with using the NVIDIA Container Runtime hook.
+This means that if a `/usr/share/containers/oci/hooks.d/oci-nvidia-hook.json` file exists, delete it
+or ensure that you do not run containers with the `NVIDIA_VISIBLE_DEVICES` environment variable set.
+
+The use of the CDI specification depends on the CDI-enabled container engine or CLI that you use.
+In the case of `podman`, for example, releases as of `v4.1.0` include support for specifying CDI devices in the `--device` argument.
+Assuming that you generated a CDI specification as in the preceding section, running a container with access to all NVIDIA GPUs requires the following command:
+
+```bash
+podman run --rm --device nvidia.com/gpu=all --security-opt=label=disable ubuntu nvidia-smi -L
+```
+
+The preceding sample command should show the same output as running `nvidia-smi -L` on the host.
+
+The CDI specification also contains references to individual GPUs or MIG devices.
+You can request these by specifying their names when launching a container, such as the following example:
+
+```bash
+podman run --rm \
+    --device nvidia.com/gpu=0 \
+    --device nvidia.com/gpu=1:0 \
+    --security-opt=label=disable \
+    ubuntu nvidia-smi -L
+```
+
+The preceding sample command requests the full GPU with index 0 and the first MIG device on GPU 1.
+The output should show only the UUIDs of the requested devices.
+
+## Using CDI with Non-CDI-Enabled Runtimes
+
+To support runtimes that do not natively support CDI, you can configure the NVIDIA Container Runtime in a `cdi` mode.
+In this mode, the NVIDIA Container Runtime does not inject the NVIDIA Container Runtime Hook into the incoming OCI runtime specification.
+Instead, the runtime performs the injection of the requested CDI devices.
+
+The NVIDIA Container Runtime automatically uses `cdi` mode if you request devices by their CDI device names.
+
+Using Docker as an example of a non-CDI-enabled runtime, the following command uses CDI to inject the requested devices into the container:
+
+```bash
+docker run --rm -ti --runtime=nvidia \
+    -e NVIDIA_VISIBLE_DEVICES=nvidia.com/gpu=all \
+      ubuntu nvidia-smi -L
+```
+
+The `NVIDIA_VISIBLE_DEVICES` environment variable indicates which devices to inject into the container and is explicitly set to `nvidia.com/gpu=all`.
+
+### Setting the CDI Mode Explicitly
+
+You can force CDI mode by explicitly setting the `nvidia-container-runtime.mode` option in the NVIDIA Container Runtime config to `cdi`:
+
+```bash
+sudo nvidia-ctk config --in-place --set nvidia-container-runtime.mode=cdi
+```
+
+In this case, the `NVIDIA_VISIBLE_DEVICES` environment variable is still used to select the
+devices to inject into the container, but the `nvidia-container-runtime.modes.cdi.default-kind`
+(with a default value of `nvidia.com/gpu`) is used to construct a fully-qualified CDI device name
+only when you specify a device index such as `all`, `0`, or `1`, and so on.
+
+This means that if CDI mode is explicitly enabled, the following sample command has the same effect as
+specifying `NVIDIA_VISIBLE_DEVICES=nvidia.com/gpu=all`.
+
+```bash
+docker run --rm -ti --runtime=nvidia \
+    -e NVIDIA_VISIBLE_DEVICES=all \
+      ubuntu nvidia-smi -L
+```
+
+## Related Information
+
+- [Container Device Interface](https://github.com/cncf-tags/container-device-interface) (CDI) specification from the Container Device Interface repository on GitHub.
+
+- [How to configure CDI](https://github.com/cncf-tags/container-device-interface#how-to-configure-cdi) from the GitHub repository provides an overview
+of manual configuration for CRI-O, containerd, and Podman.
+The NVIDIA Container Toolkit performs the configuration for you.
