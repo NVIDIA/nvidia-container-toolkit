@@ -1,5 +1,5 @@
-cyphar.com/go-pathrs v0.2.6 h1:+btfBJ7qWKZo+TDJlDZ2tPqToKdN8QD4BAOqomueXZg=
-cyphar.com/go-pathrs v0.2.6/go.mod h1:y8f1EMG7r+hCuFf/rXsKqMJrJAUoADZGNh5/vZPKcGc=
+cyphar.com/go-pathrs v0.2.7 h1:24g1ygDxhE/EOIcduuoB13j4tS1XQeC4rzELrrcP47k=
+cyphar.com/go-pathrs v0.2.7/go.mod h1:y8f1EMG7r+hCuFf/rXsKqMJrJAUoADZGNh5/vZPKcGc=
 github.com/Masterminds/semver/v3 v3.5.0 h1:kQceYJfbupGfZOKZQg0kou0DgAKhzDg2NZPAwZ/2OOE=
 github.com/Masterminds/semver/v3 v3.5.0/go.mod h1:4V+yj/TJE1HU9XfppCwVMZq3I84lprf4nC11bSS5beM=
 github.com/NVIDIA/go-nvlib v0.12.0 h1:LICVlUGlDnpbwQv64rOZQn11xQae1J+c+dvH9CCi7jc=
@@ -36,8 +36,8 @@ github.com/moby/sys/symlink v0.3.0 h1:GZX89mEZ9u53f97npBy4Rc3vJKj7JBDj/PN2I22GrN
 github.com/moby/sys/symlink v0.3.0/go.mod h1:3eNdhduHmYPcgsJtZXW1W4XUJdZGBIkttZ8xKqPUJq0=
 github.com/opencontainers/cgroups v0.1.2 h1:2qU8ADgdwHe2uUU34mF4fyHbOWUbbsE1WO2xCaTyc1I=
 github.com/opencontainers/cgroups v0.1.2/go.mod h1:poXtN186fXDk0JyEZpB7wUaxMg83TYwp1Xreeq/eu+8=
-github.com/opencontainers/runc v1.5.3 h1:y3GUIW7J0Gxd+tCFfWR6L1YDnhHiNR1BGRx1J50+VnA=
-github.com/opencontainers/runc v1.5.3/go.mod h1:I43hIAx7djKew9hlFhW6iI3xA0cQIOkJBATRT6s1Y2w=
+github.com/opencontainers/runc v1.5.4 h1:v3/+drHftjjV2bsFs3CFro746QC6QYy8zG/uM/dODJc=
+github.com/opencontainers/runc v1.5.4/go.mod h1:4Vur20e+1HoJ82f+vgU/lRjDtYtiCncyurenwTw2Eyk=
 github.com/opencontainers/runtime-spec v1.3.0 h1:YZupQUdctfhpZy3TM39nN9Ika5CBWT5diQ8ibYCRkxg=
 github.com/opencontainers/runtime-spec v1.3.0/go.mod h1:jwyrGlmzljRJv/Fgzds9SsS/C5hL+LL3ko9hs6T5lQ0=
 github.com/pelletier/go-toml v1.9.5 h1:4yBQzkHv+7BHq2PQUZF3Mx0IYxG7LsP222s7Agd3ve8=
