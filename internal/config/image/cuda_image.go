@@ -370,17 +370,9 @@ func (i CUDA) requestsFromMounts() []string {
 		}
 		seen[destination] = true
 
-		// Only consider container mount points below 'root'. The separator is
-		// required: without it a sibling path such as
-		// /var/run/nvidia-container-devices-backup/GPU0 has the same prefix,
-		// and the remainder is read as a device request.
-		if !strings.HasPrefix(destination, root+"/") {
-			continue
-		}
-
-		// Grab the full path beyond 'root' and add it to the list of devices
-		device := strings.Trim(strings.TrimPrefix(destination, root), "/")
-		if len(device) == 0 {
+		// Match children of root, not sibling paths with the same prefix.
+		device, ok := strings.CutPrefix(destination, root+"/")
+		if !ok {
 			continue
 		}
 		devices = append(devices, device)
