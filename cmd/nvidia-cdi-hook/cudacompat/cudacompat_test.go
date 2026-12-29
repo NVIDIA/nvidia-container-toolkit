@@ -274,6 +274,127 @@ func TestCompatLibsWithElfHeader(t *testing.T) {
 	}
 }
 
+func TestCompatLibsWithNestedLayout(t *testing.T) {
+	logger, _ := testlog.NewNullLogger()
+	moduleRoot, err := test.GetModuleRoot()
+	require.NoError(t, err)
+	dataRoot := filepath.Join(moduleRoot, "testdata", "compat")
+
+	testCases := []struct {
+		description                       string
+		contents                          map[string]string
+		options                           options
+		expectedContainerForwardCompatDir string
+	}{
+		{
+			description: "direct compat library takes precedence",
+			contents: map[string]string{
+				"/usr/local/cuda/compat/libcuda.so.590.44.01":          "590.44.01/libcuda.so.590.44.01",
+				"/usr/local/cuda/compat/lib.real/libcuda.so.575.57.08": "575.57.08/libcuda.so.575.57.08",
+			},
+			options: options{
+				hostCudaVersion: "13.0",
+			},
+			expectedContainerForwardCompatDir: "/usr/local/cuda/compat",
+		},
+		{
+			description: "lib.real layout is used",
+			contents: map[string]string{
+				"/usr/local/cuda/compat/lib.real/libcuda.so.590.44.01": "590.44.01/libcuda.so.590.44.01",
+			},
+			options: options{
+				hostCudaVersion: "13.0",
+			},
+			expectedContainerForwardCompatDir: "/usr/local/cuda/compat/lib.real",
+		},
+		{
+			description: "lib.real-nvgpu layout is used when nvgpu is present",
+			contents: map[string]string{
+				"/dev/nvgpu/igpu0/as": "",
+				"/usr/local/cuda/compat/lib.real-nvgpu/libcuda.so.1.1": "libcuda.orin.13.2.1.so.1.1",
+			},
+			options: options{
+				hostCudaVersion: "13.0",
+			},
+			expectedContainerForwardCompatDir: "/usr/local/cuda/compat/lib.real-nvgpu",
+		},
+		{
+			description: "lib.real-nvgpu layout is ignored without nvgpu",
+			contents: map[string]string{
+				"/usr/local/cuda/compat/lib.real-nvgpu/libcuda.so.1.1": "libcuda.orin.13.2.1.so.1.1",
+			},
+			options: options{
+				hostCudaVersion: "13.0",
+			},
+		},
+		{
+			description: "compat_orin direct layout is preserved",
+			contents: map[string]string{
+				"/dev/nvgpu/igpu0/as":                                  "",
+				"/usr/local/cuda/compat_orin/libcuda.so.1.1":           "libcuda.orin.13.2.1.so.1.1",
+				"/usr/local/cuda/compat/lib.real-nvgpu/libcuda.so.1.1": "libcuda.orin.13.2.1.so.1.1",
+			},
+			options: options{
+				cudaCompatContainerRoot: "/usr/local/cuda/compat_orin",
+				hostCudaVersion:         "13.0",
+			},
+			expectedContainerForwardCompatDir: "/usr/local/cuda/compat_orin",
+		},
+		{
+			description: "compat_orin falls back to nested lib.real-nvgpu",
+			contents: map[string]string{
+				"/dev/nvgpu/igpu0/as": "",
+				"/usr/local/cuda/compat/lib.real-nvgpu/libcuda.so.1.1": "libcuda.orin.13.2.1.so.1.1",
+			},
+			options: options{
+				cudaCompatContainerRoot: "/usr/local/cuda/compat_orin",
+				hostCudaVersion:         "13.0",
+			},
+			expectedContainerForwardCompatDir: "/usr/local/cuda/compat/lib.real-nvgpu",
+		},
+		{
+			description: "lib.real layout is ignored when nvgpu is present",
+			contents: map[string]string{
+				"/dev/nvgpu/igpu0/as": "",
+				"/usr/local/cuda/compat/lib.real/libcuda.so.590.44.01": "590.44.01/libcuda.so.590.44.01",
+			},
+			options: options{
+				hostCudaVersion: "13.0",
+			},
+		},
+	}
+
+	for _, tc := range testCases {
+		t.Run(tc.description, func(t *testing.T) {
+			if tc.options.cudaCompatContainerRoot == "" {
+				tc.options.cudaCompatContainerRoot = defaultCudaCompatPath
+			}
+
+			containerRootDir := t.TempDir()
+			for name, source := range tc.contents {
+				target := filepath.Join(containerRootDir, name)
+				require.NoError(t, os.MkdirAll(filepath.Dir(target), 0755))
+
+				contents := []byte(nil)
+				if source != "" {
+					var err error
+					contents, err = os.ReadFile(filepath.Join(dataRoot, source))
+					require.NoError(t, err)
+				}
+				require.NoError(t, os.WriteFile(target, contents, 0600)) //nolint:gosec // Test writes only under t.TempDir.
+			}
+
+			c := command{logger: logger}
+			containerRoot, _ := newRoot(containerRootDir)
+			defer containerRoot.Close()
+
+			containerForwardCompatDir, err := c.getContainerForwardCompatDir(containerRoot, &tc.options)
+			require.NoError(t, err)
+			require.EqualValues(t, tc.expectedContainerForwardCompatDir, containerForwardCompatDir)
+		})
+	}
+}
+
 func TestUpdateLdconfig(t *testing.T) {
 	logger, _ := testlog.NewNullLogger()
 	testCases := []struct {
