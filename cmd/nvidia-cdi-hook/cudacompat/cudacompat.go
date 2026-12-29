@@ -33,6 +33,11 @@ import (
 
 const (
 	defaultCudaCompatPath = "/usr/local/cuda/compat"
+	// CUDA 13.4 and later images store forward compatibility libraries under
+	// lib.real and lib.real-nvgpu instead of directly in the compat root.
+	cudaCompatLibRealDir      = "lib.real"
+	cudaCompatLibRealNVGpuDir = "lib.real-nvgpu"
+	nvgpuDevicePath           = "/dev/nvgpu"
 	// cudaCompatLdsoconfdFilenamePattern specifies the pattern for the filename
 	// in ld.so.conf.d that includes a reference to the CUDA compat path.
 	// The 00-compat prefix is chosen to ensure that these libraries have a
@@ -148,24 +153,30 @@ func (m command) getContainerForwardCompatDir(containerRoot *root, o *options) (
 		m.logger.Debugf("Neither a host driver version nor a host CUDA version was specified")
 		return "", nil
 	}
-	if !containerRoot.hasPath(o.cudaCompatContainerRoot) {
-		m.logger.Debugf("No CUDA forward compatibility libraries directory in container")
-		return "", nil
-	}
 
-	libs, err := containerRoot.globFiles(filepath.Join(o.cudaCompatContainerRoot, "libcuda.so.*.*"))
-	if err != nil {
-		m.logger.Warningf("Failed to find CUDA compat library: %v", err)
-		return "", nil
+	var libs []string
+	for _, dir := range m.getCompatLibraryDirs(containerRoot, o.cudaCompatContainerRoot) {
+		if !containerRoot.hasPath(dir) {
+			continue
+		}
+		dirLibs, err := containerRoot.globFiles(filepath.Join(dir, "libcuda.so.*.*"))
+		if err != nil {
+			m.logger.Warningf("Failed to find CUDA compat library: %v", err)
+			return "", nil
+		}
+		if len(dirLibs) == 0 {
+			continue
+		}
+		if len(dirLibs) != 1 {
+			m.logger.Warningf("Unexpected number of CUDA compat libraries in container: %v", dirLibs)
+			return "", nil
+		}
+		libs = dirLibs
+		break
 	}
 
 	if len(libs) == 0 {
 		m.logger.Debugf("No CUDA forward compatibility libraries container")
-		return "", nil
-	}
-
-	if len(libs) != 1 {
-		m.logger.Warningf("Unexpected number of CUDA compat libraries in container: %v", libs)
 		return "", nil
 	}
 
@@ -187,6 +198,20 @@ func (m command) getContainerForwardCompatDir(containerRoot *root, o *options) (
 
 	resolvedCompatDir := strings.TrimPrefix(filepath.Dir(libCudaCompatPath), containerRoot.Name())
 	return resolvedCompatDir, nil
+}
+
+// getCompatLibraryDirs returns candidate compat directories in priority order, matching the container's CUDA initialization logic.
+func (m command) getCompatLibraryDirs(containerRoot *root, cudaCompatContainerRoot string) []string {
+	dirs := []string{cudaCompatContainerRoot}
+	if containerRoot.hasPath(nvgpuDevicePath) {
+		dirs = append(dirs, filepath.Join(cudaCompatContainerRoot, cudaCompatLibRealNVGpuDir))
+		if filepath.Base(cudaCompatContainerRoot) == "compat_orin" {
+			// Newer CUDA images place the nvgpu compat libraries under the default compat root.
+			dirs = append(dirs, filepath.Join(filepath.Dir(cudaCompatContainerRoot), filepath.Base(defaultCudaCompatPath), cudaCompatLibRealNVGpuDir))
+		}
+		return dirs
+	}
+	return append(dirs, filepath.Join(cudaCompatContainerRoot, cudaCompatLibRealDir))
 }
 
 func (m command) useCompatLibraries(libcudaCompatFile *os.File, hostDriverVersion string, hostCUDAVersion string) (bool, error) {
