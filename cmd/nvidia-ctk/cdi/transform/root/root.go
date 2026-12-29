@@ -94,7 +94,7 @@ func (m command) build() *cli.Command {
 			},
 			&cli.StringFlag{
 				Name:        "to",
-				Usage:       "specify the replacement root. If this is the same as the from root, the transform is a no-op.",
+				Usage:       "specify the replacement root. Defaults to /. If this is the same as the from root, the transform is a no-op.",
 				Value:       "",
 				Destination: &opts.to,
 			},
