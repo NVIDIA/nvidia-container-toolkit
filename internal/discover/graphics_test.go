@@ -191,6 +191,57 @@ func TestGraphicsLibrariesDiscoverer(t *testing.T) {
 	}
 }
 
+// Regression test for #554. Discover X.Org modules under a non-default driver root.
+func TestGraphicsLibrariesDiscovererInANestedDriverRoot(t *testing.T) {
+	logger, _ := testlog.NewNullLogger()
+	hookCreator := NewHookCreator()
+
+	const driverVersion = "999.88.77"
+
+	for _, libDir := range []string{"/usr/lib/x86_64-linux-gnu", "/usr/lib/aarch64-linux-gnu", "/usr/lib64"} {
+		t.Run(libDir, func(t *testing.T) {
+			// The lookup resolves symlinks, so resolve the driver root too.
+			tempDir, err := filepath.EvalSymlinks(t.TempDir())
+			require.NoError(t, err)
+			hostfs := filepath.Join(tempDir, "var", "lib", "snapd", "hostfs")
+
+			driverModule := filepath.Join(libDir, "nvidia", "xorg", "nvidia_drv.so")
+			glxModule := filepath.Join(libDir, "nvidia", "xorg", "libglxserver_nvidia.so."+driverVersion)
+			files := []string{
+				filepath.Join(libDir, "libcuda.so."+driverVersion),
+				driverModule,
+				glxModule,
+			}
+			for _, f := range files {
+				path := filepath.Join(hostfs, f)
+				require.NoError(t, os.MkdirAll(filepath.Dir(path), 0755))
+				require.NoError(t, os.WriteFile(path, []byte{}, 0600))
+			}
+
+			driver := root.New(
+				root.WithLogger(logger),
+				root.WithDriverRoot(hostfs),
+			)
+
+			d, err := newGraphicsLibrariesDiscoverer(logger, driver, hookCreator)
+			require.NoError(t, err)
+
+			mounts, err := d.Mounts()
+			require.NoError(t, err)
+
+			discovered := make(map[string]string)
+			for _, mount := range mounts {
+				discovered[mount.HostPath] = mount.Path
+			}
+
+			require.EqualValues(t, map[string]string{
+				filepath.Join(hostfs, driverModule): driverModule,
+				filepath.Join(hostfs, glxModule):    glxModule,
+			}, discovered)
+		})
+	}
+}
+
 func TestGraphicsConfigsDiscoverer(t *testing.T) {
 	logger, _ := testlog.NewNullLogger()
 
