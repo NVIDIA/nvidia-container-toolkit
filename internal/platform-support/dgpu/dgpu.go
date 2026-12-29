@@ -39,7 +39,6 @@ func NewForDevice(d device.Device, opts ...Option) (discover.Discover, error) {
 	var errs error
 	nvsandboxutilsDiscoverer, err := o.newNvsandboxutilsDGPUDiscoverer(d)
 	if err != nil {
-		// TODO: Log a warning
 		errs = errors.Join(errs, err)
 	} else if nvsandboxutilsDiscoverer != nil {
 		discoverers = append(discoverers, nvsandboxutilsDiscoverer)
@@ -47,7 +46,6 @@ func NewForDevice(d device.Device, opts ...Option) (discover.Discover, error) {
 
 	nvmlDiscoverer, err := o.newNvmlDGPUDiscoverer(&toRequiredInfo{d})
 	if err != nil {
-		// TODO: Log a warning
 		errs = errors.Join(errs, err)
 	} else if nvmlDiscoverer != nil {
 		discoverers = append(discoverers, nvmlDiscoverer)
@@ -55,6 +53,9 @@ func NewForDevice(d device.Device, opts ...Option) (discover.Discover, error) {
 
 	if len(discoverers) == 0 {
 		return nil, errs
+	}
+	if errs != nil {
+		o.logger.Debugf("Ignoring discoverer errors: %v", errs)
 	}
 
 	return discover.WithCache(
@@ -82,7 +83,6 @@ func NewForMigDevice(d device.Device, mig device.MigDevice, opts ...Option) (dis
 	var errs error
 	nvsandboxutilsDiscoverer, err := o.newNvsandboxutilsDGPUDiscoverer(mig)
 	if err != nil {
-		// TODO: Log a warning
 		errs = errors.Join(errs, err)
 	} else if nvsandboxutilsDiscoverer != nil {
 		discoverers = append(discoverers, nvsandboxutilsDiscoverer)
@@ -95,7 +95,6 @@ func NewForMigDevice(d device.Device, mig device.MigDevice, opts ...Option) (dis
 		},
 	)
 	if err != nil {
-		// TODO: Log a warning
 		errs = errors.Join(errs, err)
 	} else if nvmlDiscoverer != nil {
 		discoverers = append(discoverers, nvmlDiscoverer)
@@ -103,6 +102,9 @@ func NewForMigDevice(d device.Device, mig device.MigDevice, opts ...Option) (dis
 
 	if len(discoverers) == 0 {
 		return nil, errs
+	}
+	if errs != nil {
+		o.logger.Debugf("Ignoring discoverer errors: %v", errs)
 	}
 
 	return discover.WithCache(
