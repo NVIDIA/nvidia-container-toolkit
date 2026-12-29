@@ -387,14 +387,9 @@ func (i CUDA) requestsFromMounts() []string {
 		}
 		seen[destination] = true
 
-		// Only consider container mount points that begin with 'root'
-		if !strings.HasPrefix(destination, root) {
-			continue
-		}
-
-		// Grab the full path beyond 'root' and add it to the list of devices
-		device := strings.Trim(strings.TrimPrefix(destination, root), "/")
-		if len(device) == 0 {
+		// Match children of root, not sibling paths with the same prefix.
+		device, ok := strings.CutPrefix(destination, root+"/")
+		if !ok {
 			continue
 		}
 		devices = append(devices, device)
