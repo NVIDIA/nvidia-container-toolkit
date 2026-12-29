@@ -81,15 +81,10 @@ func (d *nvsandboxutilsDGPU) Devices() ([]discover.Device, error) {
 			}
 			fallthrough
 		case nvsandboxutils.NV_DEV_NVIDIA, nvsandboxutils.NV_DEV_NVIDIA_CAPS_NVIDIA_CAP:
-			containerPath := info.Path
-			if d.devRoot != "/" {
-				containerPath = strings.TrimPrefix(containerPath, d.devRoot)
-			}
-
 			// TODO: Extend discover.Device with additional information.
 			device := discover.Device{
 				HostPath: info.Path,
-				Path:     containerPath,
+				Path:     d.containerPath(info.Path),
 			}
 			devices = append(devices, device)
 		case nvsandboxutils.NV_DEV_DRI_CARD_SYMLINK, nvsandboxutils.NV_DEV_DRI_RENDERD_SYMLINK:
@@ -101,12 +96,19 @@ func (d *nvsandboxutilsDGPU) Devices() ([]discover.Device, error) {
 				if ret != nvsandboxutils.SUCCESS {
 					return nil, fmt.Errorf("failed to get symlink: %w", ret)
 				}
-				d.deviceLinks = append(d.deviceLinks, fmt.Sprintf("%v::%v", targetPath, info.Path))
+				d.deviceLinks = append(d.deviceLinks, fmt.Sprintf("%v::%v", targetPath, d.containerPath(info.Path)))
 			}
 		}
 	}
 
 	return devices, nil
+}
+
+func (d *nvsandboxutilsDGPU) containerPath(path string) string {
+	if d.devRoot != "/" {
+		return strings.TrimPrefix(path, d.devRoot)
+	}
+	return path
 }
 
 func (d *nvsandboxutilsDGPU) EnvVars() ([]discover.EnvVar, error) {

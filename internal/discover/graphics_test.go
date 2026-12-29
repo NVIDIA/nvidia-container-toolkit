@@ -304,8 +304,8 @@ func TestDrmDevicesByPath(t *testing.T) {
 					Path:      "/usr/bin/nvidia-cdi-hook",
 					Args: []string{
 						"nvidia-cdi-hook", "create-symlinks",
-						"--link", "../card0::{{ .DevRoot }}/dev/dri/by-path/pci-0000:07:00.0-card",
-						"--link", "../renderD128::{{ .DevRoot }}/dev/dri/by-path/pci-0000:07:00.0-render",
+						"--link", "../card0::/dev/dri/by-path/pci-0000:07:00.0-card",
+						"--link", "../renderD128::/dev/dri/by-path/pci-0000:07:00.0-render",
 					},
 					Env: []string{"NVIDIA_CTK_DEBUG=false"},
 				},
@@ -314,13 +314,6 @@ func TestDrmDevicesByPath(t *testing.T) {
 	}
 
 	for _, tc := range testCases {
-
-		for _, h := range tc.expectedHooks {
-			for i := range h.Args {
-				h.Args[i] = strings.ReplaceAll(h.Args[i], "{{ .DevRoot }}", devRoot)
-			}
-		}
-
 		t.Run(tc.description, func(t *testing.T) {
 			d := newCreateDRMByPathSymlinks(logger, tc.devices, devRoot, hookCreator)
 

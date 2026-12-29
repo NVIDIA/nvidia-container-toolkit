@@ -148,6 +148,51 @@ func TestNewNvsandboxutilsDGPUDiscoverer(t *testing.T) {
 				},
 			},
 		},
+		{
+			description: "strips dev root from by-path symlinks",
+			devRoot:     "/some/root",
+			device: &mocknvml.Device{
+				GetUUIDFunc: func() (string, nvml.Return) {
+					return "GPU-1234", nvml.SUCCESS
+				},
+			},
+			nvsandboxutils: &mocknvsandboxutils.Interface{
+				GetGpuResourceFunc: func(s string) ([]nvsandboxutils.GpuFileInfo, nvsandboxutils.Ret) {
+					infos := []nvsandboxutils.GpuFileInfo{
+						{
+							Path:    "/some/root/dev/dri/card0",
+							SubType: nvsandboxutils.NV_DEV_DRI_CARD,
+						},
+						{
+							Path:    "/some/root/dev/dri/by-path/pci-0000:07:00.0-card",
+							SubType: nvsandboxutils.NV_DEV_DRI_CARD_SYMLINK,
+							Flags:   nvsandboxutils.NV_FILE_FLAG_CONTENT,
+						},
+					}
+					return infos, nvsandboxutils.SUCCESS
+				},
+				GetFileContentFunc: func(string) (string, nvsandboxutils.Ret) {
+					return "../card0", nvsandboxutils.SUCCESS
+				},
+			},
+			expectedDevices: []discover.Device{
+				{
+					Path:     "/dev/dri/card0",
+					HostPath: "/some/root/dev/dri/card0",
+				},
+			},
+			expectedHooks: []discover.Hook{
+				{
+					Lifecycle: "createContainer",
+					Path:      "/usr/bin/nvidia-cdi-hook",
+					Args: []string{
+						"nvidia-cdi-hook", "create-symlinks",
+						"--link", "../card0::/dev/dri/by-path/pci-0000:07:00.0-card",
+					},
+					Env: []string{"NVIDIA_CTK_DEBUG=false"},
+				},
+			},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -156,6 +201,7 @@ func TestNewNvsandboxutilsDGPUDiscoverer(t *testing.T) {
 				WithLogger(logger),
 				WithDriver(root.New(root.WithDevRoot(tc.devRoot))),
 				WithNvsandboxuitilsLib(tc.nvsandboxutils),
+				WithHookCreator(discover.NewHookCreator()),
 			)
 			require.NoError(t, err)
 
