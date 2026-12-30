@@ -18,6 +18,7 @@ package oci
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/opencontainers/runtime-spec/specs-go"
@@ -59,13 +60,14 @@ func (s *memorySpec) Modify(m SpecModifier) error {
 // by the key. If the variable is present in the environment the
 // value (which may be empty) is returned and the boolean is true.
 // Otherwise the returned value will be empty and the boolean will
-// be false.
+// be false. If the variable is set more than once, the last value is
+// returned, since that is the value the container process sees.
 func (s memorySpec) LookupEnv(key string) (string, bool) {
 	if s.Spec == nil || s.Process == nil {
 		return "", false
 	}
 
-	for _, env := range s.Process.Env {
+	for _, env := range slices.Backward(s.Process.Env) {
 		if !strings.HasPrefix(env, key) {
 			continue
 		}

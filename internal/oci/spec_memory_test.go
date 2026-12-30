@@ -115,6 +115,22 @@ func TestLookupEnv(t *testing.T) {
 			expectedValue: "something=somethingelse",
 			expectedExits: true,
 		},
+		{
+			// set more than once
+			spec: &specs.Spec{
+				Process: &specs.Process{Env: []string{"TEST_ENV=first", "SOMETHING_ELSE=foo", "TEST_ENV=last"}},
+			},
+			expectedValue: "last",
+			expectedExits: true,
+		},
+		{
+			// set more than once, last blank
+			spec: &specs.Spec{
+				Process: &specs.Process{Env: []string{"TEST_ENV=first", "TEST_ENV="}},
+			},
+			expectedValue: "",
+			expectedExits: true,
+		},
 	}
 
 	for i, tc := range testCases {
