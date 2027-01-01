@@ -378,6 +378,8 @@ func (d drmDevicesByPath) getSpecificLinkArgs(devices []Device) ([]string, error
 		return nil, nil
 	}
 
+	devRoot := filepath.Join("/", d.devRoot)
+
 	var links []string
 	for _, c := range candidates {
 		device, err := os.Readlink(c)
@@ -387,8 +389,12 @@ func (d drmDevicesByPath) getSpecificLinkArgs(devices []Device) ([]string, error
 		}
 
 		if selectedDevices[filepath.Base(device)] {
+			linkPath := c
+			if devRoot != "/" {
+				linkPath = strings.TrimPrefix(linkPath, devRoot)
+			}
 			d.logger.Debugf("adding device symlink %v -> %v", c, device)
-			links = append(links, fmt.Sprintf("%v::%v", device, c))
+			links = append(links, fmt.Sprintf("%v::%v", device, linkPath))
 		}
 	}
 

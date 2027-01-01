@@ -106,7 +106,7 @@ func (d *byPathHookDiscoverer) deviceNodeLinks() ([]string, error) {
 			continue
 		}
 		d.logger.Debugf("adding device symlink %v -> %v", linkPath, device)
-		links = append(links, fmt.Sprintf("%v::%v", device, linkPath))
+		links = append(links, fmt.Sprintf("%v::%v", device, c))
 	}
 
 	return links, nil
