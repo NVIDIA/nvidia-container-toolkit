@@ -127,7 +127,11 @@ func New(logger logger.Interface, root string) (LDCache, error) {
 		root:   root,
 		logger: logger,
 	}
-	return cache, cache.parse()
+	if err := cache.parse(); err != nil {
+		_ = cache.Close()
+		return nil, err
+	}
+	return cache, nil
 }
 
 func (c *ldcache) Close() error {
@@ -174,6 +178,9 @@ func (c *ldcache) parse() error {
 		return err
 	}
 	if c.Magic() != magicString2 || c.Version() != magicVersion {
+		return errInvalidCache
+	}
+	if uint64(c.header.NLibs) > uint64(c.Len())/uint64(unsafe.Sizeof(entry2{})) {
 		return errInvalidCache
 	}
 	c.entries = make([]entry2, c.header.NLibs)
