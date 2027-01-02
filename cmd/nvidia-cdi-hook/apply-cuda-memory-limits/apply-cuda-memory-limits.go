@@ -20,8 +20,10 @@ package cudamemorylimits
 import (
 	"context"
 	"fmt"
+	"os"
 	"strconv"
 	"strings"
+	"syscall"
 
 	"github.com/NVIDIA/go-nvml/pkg/nvml"
 	"github.com/urfave/cli/v3"
@@ -191,6 +193,12 @@ func (m command) runApplyCudaMemoryLimits(cgroupPath string, requestBytes uint64
 		_ = nvmllib.Shutdown()
 	}()
 
+	unlock, err := lockCgroupMemoryLimits()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	for _, gpuID := range gpuIDs {
 		device, ret := nvmllib.DeviceGetHandleByUUID(gpuID)
 		if ret != nvml.SUCCESS {
@@ -205,6 +213,21 @@ func (m command) runApplyCudaMemoryLimits(cgroupPath string, requestBytes uint64
 		}
 	}
 	return nil
+}
+
+func lockCgroupMemoryLimits() (func(), error) {
+	cgroupRoot, err := os.Open("/sys/fs/cgroup")
+	if err != nil {
+		return nil, fmt.Errorf("failed to open /sys/fs/cgroup for memory-limit lock: %w", err)
+	}
+	if err := syscall.Flock(int(cgroupRoot.Fd()), syscall.LOCK_EX); err != nil {
+		_ = cgroupRoot.Close()
+		return nil, fmt.Errorf("failed to lock GPU memory-limit updates: %w", err)
+	}
+	return func() {
+		_ = syscall.Flock(int(cgroupRoot.Fd()), syscall.LOCK_UN)
+		_ = cgroupRoot.Close()
+	}, nil
 }
 
 func parseMebiBytes(value string) (uint64, error) {
